@@ -120,16 +120,19 @@ Rectangle {
         }
     }
 
-    // Shift a little every minute so no pixel stays lit all night.
-    readonly property int minute: now.getHours() * 60 + now.getMinutes()
+    // Creep around so no pixel stays lit all night: one pixel at a time, a few
+    // times a minute at most, over a loop of about two hours. Too slow to notice.
+    readonly property real hoursPassed: now.getTime() / 3600000
+    readonly property int driftX: Math.round(Math.sin(hoursPassed * Math.PI) * width * 0.02)
+    readonly property int driftY: Math.round(Math.cos(hoursPassed * Math.PI * 1.3) * height * 0.03)
     readonly property bool stacked: height > width
     readonly property real cardW: sizeFactor * (stacked
         ? Math.min(width * 0.38, height * 0.22)
         : Math.min(width * 0.19, height * 0.45))
 
     Column {
-        x: (root.width - width) / 2 + Math.sin(root.minute * 0.7) * root.width * 0.02
-        y: (root.height - height) / 2 + Math.cos(root.minute * 0.45) * root.height * 0.03
+        x: Math.round((root.width - width) / 2) + root.driftX
+        y: Math.round((root.height - height) / 2) + root.driftY
         spacing: root.cardW * 0.1
 
         // Hours and minutes: side by side, or stacked on a vertical screen.

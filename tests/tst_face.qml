@@ -46,6 +46,19 @@ Item {
             verify((data.h - col.height) / 2 > data.h * 0.03)
             compare(face.stacked, data.h > data.w)
         }
+        function test_drift_is_gentle() {
+            face.width = 3840; face.height = 2160
+            const start = new Date(2026, 0, 2, 15, 0, 0).getTime()
+            let last = null, low = 0, high = 0, biggest = 0
+            for (let s = 0; s < 4 * 3600; s++) {
+                face.now = new Date(start + s * 1000)
+                if (last) biggest = Math.max(biggest, Math.abs(face.driftX - last[0]), Math.abs(face.driftY - last[1]))
+                last = [face.driftX, face.driftY]
+                low = Math.min(low, face.driftX); high = Math.max(high, face.driftX)
+            }
+            compare(biggest, 1, "never more than one pixel at a time")
+            verify(low < -70 && high > 70, "still covers the whole range")
+        }
         function test_formats() {
             face.now = new Date(2026, 0, 2, 15, 4, 0)
             compare(face.digits, "15:04")

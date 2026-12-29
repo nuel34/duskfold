@@ -3,8 +3,8 @@
 # Duskfold
 
 A clock screensaver for Linux. Each digit is a tall flap that folds over when the
-time changes, with nothing else on screen. Vertical screens show the hours above the minutes. The clock moves a
-little every minute to protect the screen. Any key, click or mouse movement closes it.
+time changes, with nothing else on screen. Vertical screens show the hours above the minutes. The clock creeps around
+very slowly to protect the screen. Any key, click or mouse movement closes it.
 
 ## Install
 
