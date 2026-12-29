@@ -1,7 +1,7 @@
 # Duskfold
 
 A clock screensaver for Linux. Each digit is a tall flap that folds over when the
-time changes, and a line underneath fills up over each minute. The clock moves a
+time changes, with nothing else on screen. The clock moves a
 little every minute to protect the screen. Any key, click or mouse movement closes it.
 
 ## Install
@@ -37,10 +37,12 @@ support overlays, so the clock also covers bars and docks.
 
 ## Settings
 
-Put any of these in `~/.config/duskfold/settings`:
+Open **Duskfold Settings** from your app launcher (or run `duskfold settings`) to
+choose 12-hour or 24-hour time. `duskfold 12h` and `duskfold 24h` do the same.
+
+For the rest, put any of these in `~/.config/duskfold/settings`:
 
     twelveHour=true
-    showDate=false
     font=Noto Sans
     pageColor=#0b0d12
     cardColor=#1c212b

@@ -8,7 +8,6 @@ Rectangle {
     signal dismissed()
 
     readonly property bool twelveHour: settings.twelveHour === "true"
-    readonly property bool showDate: settings.showDate !== "false"
     readonly property string fontFamily: settings.font || "Adwaita Sans"
     readonly property color pageColor: settings.pageColor || "#0b0d12"
     readonly property color cardColor: settings.cardColor || "#1c212b"
@@ -17,7 +16,10 @@ Rectangle {
     readonly property color quietColor: settings.quietColor || "#858d9c"
 
     property date now: new Date()
-    readonly property string digits: Qt.formatDateTime(now, twelveHour ? "hh:mm AP" : "HH:mm")
+    // Always five characters; a one-digit hour in 12-hour time leaves the first flap blank.
+    readonly property string digits: twelveHour
+        ? String(now.getHours() % 12 || 12).padStart(2, " ") + Qt.formatDateTime(now, ":mm")
+        : Qt.formatDateTime(now, "HH:mm")
 
     color: pageColor
 
@@ -112,12 +114,12 @@ Rectangle {
 
     // Shift a little every minute so no pixel stays lit all night.
     readonly property int minute: now.getHours() * 60 + now.getMinutes()
-    readonly property real cardW: Math.min(width * 0.17, height * 0.34)
+    readonly property real cardW: Math.min(width * 0.19, height * 0.45)
 
     Column {
         x: (root.width - width) / 2 + Math.sin(root.minute * 0.7) * root.width * 0.02
         y: (root.height - height) / 2 + Math.cos(root.minute * 0.45) * root.height * 0.03
-        spacing: root.cardW * 0.2
+        spacing: root.cardW * 0.1
 
         Row {
             id: row
@@ -139,23 +141,13 @@ Rectangle {
             }
         }
 
-        // Fills from left to right over each minute.
-        Rectangle {
-            width: row.width; height: Math.max(2, root.cardW * 0.015); radius: height / 2
-            color: root.cardColor
-            Rectangle {
-                width: parent.width * root.now.getSeconds() / 59
-                height: parent.height; radius: parent.radius
-                color: root.hourColor
-            }
-        }
-
         Text {
-            visible: root.showDate
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.formatDateTime(root.now, "dddd d MMMM") + (root.twelveHour ? "  ·  " + root.digits.slice(6) : "")
+            visible: root.twelveHour
+            anchors.right: row.right
+            text: root.now.getHours() < 12 ? "AM" : "PM"
             color: root.quietColor
             font.family: root.fontFamily
+            font.weight: Font.Bold
             font.pixelSize: root.cardW * 0.14
         }
     }

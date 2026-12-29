@@ -3,6 +3,8 @@
 # Usage: duskfold               show it now
 #        duskfold idle          show it, unless the screen is locked
 #        duskfold stop          close it
+#        duskfold settings      choose 12-hour or 24-hour time in a window
+#        duskfold 12h | 24h     the same, without the window
 #        duskfold watch [SECS]  show it whenever you are away that long (default 150)
 set -u
 data="${DUSKFOLD_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/duskfold}"
@@ -132,13 +134,34 @@ watch() {
   fi
 }
 
+# Change one line of the settings file and keep the rest.
+save_setting() {
+  local rest
+  mkdir -p "$(dirname "$settings_file")"
+  rest=$(grep -v "^$1=" "$settings_file" 2>/dev/null)
+  printf '%s\n' ${rest:+"$rest"} "$1=$2" >"$settings_file"
+}
+
+settings_window() {
+  local runner line now=false
+  runner=$(qml_runner)
+  [[ -n $runner ]] || { echo "duskfold: Qt 6's qml program was not found." >&2; exit 1; }
+  grep -qx 'twelveHour=true' "$settings_file" 2>/dev/null && now=true
+  QT_FORCE_STDERR_LOGGING=1 "$runner" "$data/settings.qml" -- "$now" 2>&1 | while IFS= read -r line; do
+    [[ $line =~ twelveHour=(true|false)$ ]] && save_setting twelveHour "${BASH_REMATCH[1]}"
+  done
+}
+
 case "${1:-}" in
   "") show ;;
+  settings) settings_window ;;
+  12h) save_setting twelveHour true ;;
+  24h) save_setting twelveHour false ;;
   idle)
     have omarchy-toggle-enabled && omarchy-toggle-enabled screensaver-off && exit 0
     locked || show
     ;;
   stop) stop ;;
   watch) watch "${2:-}" ;;
-  *) sed -n '2,6s/^# \{0,1\}//p' "$self"; [[ $1 == -h || $1 == --help ]] ;;
+  *) sed -n '2,8s/^# \{0,1\}//p' "$self"; [[ $1 == -h || $1 == --help ]] ;;
 esac

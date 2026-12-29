@@ -10,7 +10,7 @@ autostart="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/duskfold.desktop"
 bin="$HOME/.local/bin/duskfold"
 
 if [[ ${1:-} == --remove ]]; then
-  rm -f "$bin" "$autostart" "$data/applications/duskfold.desktop" "$data"/duskfold/{Face,overlay,window}.qml
+  rm -f "$bin" "$autostart" "$data"/applications/duskfold{,-settings}.desktop "$data"/duskfold/{Face,overlay,window,settings}.qml
   rmdir "$data/duskfold" 2>/dev/null || true
   echo "Removed."
   exit
@@ -21,12 +21,13 @@ install -Dm644 -t "$data/duskfold" qml/*.qml
 
 entry() {
   mkdir -p "$(dirname "$1")"
-  printf '[Desktop Entry]\nType=Application\nName=Duskfold\nComment=Folding-digit clock screensaver\nExec="%s"%s\nIcon=preferences-desktop-screensaver\nCategories=Utility;\n' "$bin" "$2" >"$1"
+  printf '[Desktop Entry]\nType=Application\nName=%s\nComment=Folding-digit clock screensaver\nExec="%s"%s\nIcon=preferences-desktop-screensaver\nCategories=Utility;\n' "$3" "$bin" "$2" >"$1"
 }
-entry "$data/applications/duskfold.desktop" ""
+entry "$data/applications/duskfold.desktop" "" "Duskfold"
+entry "$data/applications/duskfold-settings.desktop" " settings" "Duskfold Settings"
 if [[ ${1:-} == --no-autostart ]]; then
   rm -f "$autostart"
 else
-  entry "$autostart" " watch"
+  entry "$autostart" " watch" "Duskfold"
 fi
 echo "Installed. Try it with: $bin"

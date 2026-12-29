@@ -29,7 +29,9 @@ Item {
             face.now = new Date(2026, 0, 2, 15, 4, 0)
             compare(face.digits, "15:04")
             face.settings = { twelveHour: "true" }
-            compare(face.digits.slice(0, 5), "03:04")
+            compare(face.digits, " 3:04")
+            face.now = new Date(2026, 0, 2, 0, 4, 0)
+            compare(face.digits, "12:04")
         }
     }
 }
