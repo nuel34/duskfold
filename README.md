@@ -1,3 +1,5 @@
+<img src="duskfold.svg" width="112" alt="Duskfold logo">
+
 # Duskfold
 
 A clock screensaver for Linux. Each digit is a tall flap that folds over when the
@@ -59,4 +61,5 @@ On Omarchy the colors follow the current theme unless you set them here.
 - `duskfold`: the command. Picks how to show the clock and watches for idle time.
 - `qml/Face.qml`: the clock itself.
 - `qml/overlay.qml`, `qml/window.qml`: the two ways of putting it on screen.
+- `duskfold.svg`: the logo and app icon.
 - `tests/`: run with `QT_QPA_PLATFORM=offscreen qmltestrunner -input tests`.
