@@ -1,0 +1,144 @@
+#!/bin/bash
+# Folding-digit clock screensaver.
+# Usage: duskfold               show it now
+#        duskfold idle          show it, unless the screen is locked
+#        duskfold stop          close it
+#        duskfold watch [SECS]  show it whenever you are away that long (default 150)
+set -u
+data="${DUSKFOLD_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/duskfold}"
+settings_file="${XDG_CONFIG_HOME:-$HOME/.config}/duskfold/settings"
+omarchy_colors="$HOME/.local/state/omarchy/current/theme/colors.toml"
+pidfile="${XDG_RUNTIME_DIR:-/tmp}/duskfold-$UID-${WAYLAND_DISPLAY:-${DISPLAY:-none}}.pid"
+self=$(realpath "$0")
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# Is the process in the pid file really ours?
+running() {
+  local pid
+  pid=$(cat "$pidfile" 2>/dev/null) && [[ $pid =~ ^[0-9]+$ ]] &&
+    tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -qF "$data/"
+}
+
+stop() { running && kill "$(cat "$pidfile")"; rm -f "$pidfile"; }
+
+locked() {
+  if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && have hyprctl; then
+    hyprctl locked 2>/dev/null | grep -q true && return 0
+  fi
+  [[ -n ${XDG_SESSION_ID:-} ]] &&
+    [[ $(loginctl show-session "$XDG_SESSION_ID" -p LockedHint --value 2>/dev/null) == yes ]]
+}
+
+# Settings as JSON: the Omarchy theme's colors first, then the user's own on top.
+settings_json() {
+  local -A s=()
+  local key value json=""
+  if [[ -r $omarchy_colors ]]; then
+    while IFS='=' read -r key value; do
+      key=${key//[[:space:]]/}; value=${value//[\"[:space:]]/}
+      case "$key" in
+        darker_background) s[pageColor]=$value ;;
+        lighter_background) s[cardColor]=$value ;;
+        accent) s[hourColor]=$value ;;
+        bright_foreground) s[minuteColor]=$value ;;
+        light_foreground) s[quietColor]=$value ;;
+      esac
+    done <"$omarchy_colors"
+  fi
+  if [[ -r $settings_file ]]; then
+    while IFS='=' read -r key value; do
+      [[ $key =~ ^[a-zA-Z]+$ && $value =~ ^[a-zA-Z0-9\ #._-]+$ ]] && s[$key]=$value
+    done <"$settings_file"
+  fi
+  for key in "${!s[@]}"; do json+="${json:+,}\"$key\":\"${s[$key]}\""; done
+  printf '{%s}' "$json"
+}
+
+# Qt's QML runner has a different name on almost every distribution.
+qml_runner() {
+  local c
+  for c in qml6 qml-qt6 /usr/lib/qt6/bin/qml /usr/lib64/qt6/bin/qml /usr/lib/*/qt6/bin/qml; do
+    have "$c" && { echo "$c"; return; }
+  done
+  # A plain "qml" can be Qt 5, which is too old.
+  have qml && qml --version 2>&1 | grep -q ' 6\.' && echo qml
+}
+
+overlay_works() {
+  [[ -n ${WAYLAND_DISPLAY:-} ]] && have qs || return 1
+  case "${XDG_CURRENT_DESKTOP:-}" in
+    *Hyprland* | *sway* | *KDE* | *niri* | *river* | *COSMIC* | *labwc*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+show() {
+  local runner json
+  running && exit 0
+  json=$(settings_json)
+  echo $$ >"$pidfile"
+  if [[ ${DUSKFOLD_MODE:-} != window ]] && overlay_works; then
+    DUSKFOLD_SETTINGS=$json exec qs -p "$data/overlay.qml"
+  fi
+  runner=$(qml_runner)
+  if [[ -z $runner ]]; then
+    rm -f "$pidfile"
+    echo "duskfold: Qt 6's qml program was not found. See the README for the package to install." >&2
+    exit 1
+  fi
+  exec "$runner" "$data/window.qml" -- "$json"
+}
+
+gnome_idle_ms() {
+  gdbus call --session --dest org.gnome.Mutter.IdleMonitor \
+    --object-path /org/gnome/Mutter/IdleMonitor/Core \
+    --method org.gnome.Mutter.IdleMonitor.GetIdletime 2>/dev/null | grep -oE '[0-9]+' | tail -1
+}
+
+# Something like a playing video asked GNOME to stay awake (8 = "don't go idle").
+gnome_inhibited() {
+  gdbus call --session --dest org.gnome.SessionManager --object-path /org/gnome/SessionManager \
+    --method org.gnome.SessionManager.IsInhibited 8 2>/dev/null | grep -q true
+}
+
+# Ask for the idle time every so often. $1: seconds, $2: command printing milliseconds.
+poll() {
+  local limit=$(($1 * 1000)) idle last=0
+  while true; do
+    idle=$($2); idle=${idle:-0}
+    if running; then
+      # Idle time went down, so there was input the clock may not have seen.
+      ((idle < last)) && stop
+    elif ((idle >= limit && last < limit)) && ! gnome_inhibited; then
+      "$self" idle &
+    fi
+    last=$idle
+    if ((idle >= limit)); then sleep 1; else sleep 3; fi
+  done
+}
+
+watch() {
+  local secs=${1:-150}
+  [[ $secs =~ ^[1-9][0-9]*$ ]] || { echo "duskfold: seconds must be a whole number" >&2; exit 1; }
+  if [[ -n $(gnome_idle_ms) ]]; then
+    poll "$secs" gnome_idle_ms
+  elif [[ -n ${WAYLAND_DISPLAY:-} ]]; then
+    have swayidle || { echo "duskfold: install swayidle to start it when idle" >&2; exit 1; }
+    exec swayidle -w timeout "$secs" "'$self' idle &" resume "'$self' stop"
+  else
+    have xprintidle || { echo "duskfold: install xprintidle to start it when idle" >&2; exit 1; }
+    poll "$secs" xprintidle
+  fi
+}
+
+case "${1:-}" in
+  "") show ;;
+  idle)
+    have omarchy-toggle-enabled && omarchy-toggle-enabled screensaver-off && exit 0
+    locked || show
+    ;;
+  stop) stop ;;
+  watch) watch "${2:-}" ;;
+  *) sed -n '2,6s/^# \{0,1\}//p' "$self"; [[ $1 == -h || $1 == --help ]] ;;
+esac
