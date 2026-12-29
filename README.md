@@ -37,8 +37,10 @@ bars and docks on desktops that allow it, such as Hyprland, Sway and KDE Plasma.
 
 ## 2. Install Duskfold
 
-From the project folder:
+Download it with `git` and run the installer:
 
+    git clone https://github.com/nuel34/duskfold.git
+    cd duskfold
     ./install.sh
 
 This installs it for your user only and needs no administrator rights. Log out and
@@ -115,6 +117,13 @@ config. For Sway:
 
 **Omarchy.** Colors follow the current theme unless you set your own.
 
+## What has been tested
+
+Installing, starting when idle, closing and the settings window were tested on Fedora 45,
+Ubuntu 24.04 and Debian 13 with X11, without a full desktop. The clock itself is also
+used on Arch with Hyprland. Full GNOME and KDE Plasma desktops have not been tested yet;
+please open an issue if something doesn't work there.
+
 ## If something goes wrong
 
 - **"Qt 6's qml program was not found", or a module "is not installed":** install the
@@ -138,3 +147,7 @@ Your settings stay in `~/.config/duskfold`. Delete that folder to remove them to
 - `qml/overlay.qml`, `qml/window.qml`: the two ways of putting it on screen.
 - `qml/settings.qml`: the settings window.
 - `tests/`: run with `QT_QPA_PLATFORM=offscreen qmltestrunner -input tests`.
+
+## License
+
+[MIT](LICENSE)
