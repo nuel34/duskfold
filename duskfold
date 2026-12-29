@@ -5,7 +5,8 @@
 #        duskfold stop          close it
 #        duskfold settings      choose the format, size and brightness in a window
 #        duskfold 12h | 24h     choose the format without the window
-#        duskfold watch [SECS]  show it whenever you are away that long (default 150)
+#        duskfold watch [SECS]  show it whenever you are away that long (default: the
+#                               idleSeconds setting, or 150)
 set -u
 data="${DUSKFOLD_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/duskfold}"
 settings_file="${XDG_CONFIG_HOME:-$HOME/.config}/duskfold/settings"
@@ -19,7 +20,7 @@ have() { command -v "$1" >/dev/null 2>&1; }
 running() {
   local pid
   pid=$(cat "$pidfile" 2>/dev/null) && [[ $pid =~ ^[0-9]+$ ]] &&
-    tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -qF "$data/"
+    { tr '\0' ' ' <"/proc/$pid/cmdline"; } 2>/dev/null | grep -qF "$data/"
 }
 
 stop() { running && kill "$(cat "$pidfile")"; rm -f "$pidfile"; }
@@ -98,6 +99,26 @@ gnome_idle_ms() {
     --method org.gnome.Mutter.IdleMonitor.GetIdletime 2>/dev/null | grep -oE '[0-9]+' | tail -1
 }
 
+# Milliseconds since the last input on X11. Not every distribution packages
+# xprintidle, so Python can ask X's own screensaver library instead.
+x11_idle_ms() {
+  if have xprintidle; then xprintidle 2>/dev/null; return; fi
+  python3 - 2>/dev/null <<'PY'
+from ctypes import CDLL, POINTER, Structure, byref, c_int, c_ulong, c_void_p
+class Info(Structure):
+    _fields_ = [("window", c_ulong), ("state", c_int), ("kind", c_int),
+                ("since", c_ulong), ("idle", c_ulong), ("mask", c_ulong)]
+x, xss = CDLL("libX11.so.6"), CDLL("libXss.so.1")
+x.XOpenDisplay.restype = c_void_p
+x.XDefaultRootWindow.argtypes = [c_void_p]
+x.XDefaultRootWindow.restype = c_ulong
+xss.XScreenSaverQueryInfo.argtypes = [c_void_p, c_ulong, POINTER(Info)]
+display, info = x.XOpenDisplay(None), Info()
+if display and xss.XScreenSaverQueryInfo(display, x.XDefaultRootWindow(display), byref(info)):
+    print(info.idle)
+PY
+}
+
 # Something like a playing video asked GNOME to stay awake (8 = "don't go idle").
 gnome_inhibited() {
   gdbus call --session --dest org.gnome.SessionManager --object-path /org/gnome/SessionManager \
@@ -121,7 +142,9 @@ poll() {
 }
 
 watch() {
-  local secs=${1:-150}
+  local secs=${1:-}
+  [[ -n $secs ]] || secs=$(sed -n 's/^idleSeconds=//p' "$settings_file" 2>/dev/null | tail -1)
+  secs=${secs:-150}
   [[ $secs =~ ^[1-9][0-9]*$ ]] || { echo "duskfold: seconds must be a whole number" >&2; exit 1; }
   if [[ -n $(gnome_idle_ms) ]]; then
     poll "$secs" gnome_idle_ms
@@ -129,8 +152,8 @@ watch() {
     have swayidle || { echo "duskfold: install swayidle to start it when idle" >&2; exit 1; }
     exec swayidle -w timeout "$secs" "'$self' idle &" resume "'$self' stop"
   else
-    have xprintidle || { echo "duskfold: install xprintidle to start it when idle" >&2; exit 1; }
-    poll "$secs" xprintidle
+    [[ -n $(x11_idle_ms) ]] || { echo "duskfold: cannot read the idle time; see the README for the package to install" >&2; exit 1; }
+    poll "$secs" x11_idle_ms
   fi
 }
 
@@ -166,5 +189,5 @@ case "${1:-}" in
     ;;
   stop) stop ;;
   watch) watch "${2:-}" ;;
-  *) sed -n '2,8s/^# \{0,1\}//p' "$self"; [[ $1 == -h || $1 == --help ]] ;;
+  *) sed -n '2,9s/^# \{0,1\}//p' "$self"; [[ $1 == -h || $1 == --help ]] ;;
 esac

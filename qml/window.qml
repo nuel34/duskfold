@@ -2,8 +2,10 @@
 import QtQuick
 import QtQml
 
-QtObject {
+// Older Qt 6 versions only accept a window here, so this one stays hidden.
+Window {
     id: app
+    visible: false
     readonly property var settings: {
         const last = Qt.application.arguments[Qt.application.arguments.length - 1]
         return last.startsWith("{") ? JSON.parse(last) : {}
@@ -14,6 +16,7 @@ QtObject {
         delegate: Window {
             required property var modelData
             screen: modelData
+            transientParent: null
             x: modelData.virtualX; y: modelData.virtualY
             width: modelData.width; height: modelData.height
             title: "Duskfold"
