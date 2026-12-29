@@ -8,12 +8,20 @@ Rectangle {
     signal dismissed()
 
     readonly property bool twelveHour: settings.twelveHour === "true"
+    readonly property real sizeFactor: percent(settings.size, 30)
+    readonly property real brightness: percent(settings.brightness, 15)
     readonly property string fontFamily: settings.font || "Adwaita Sans"
     readonly property color pageColor: settings.pageColor || "#0b0d12"
     readonly property color cardColor: settings.cardColor || "#1c212b"
     readonly property color hourColor: settings.hourColor || "#e9a15b"
     readonly property color minuteColor: settings.minuteColor || "#d5dae3"
     readonly property color quietColor: settings.quietColor || "#858d9c"
+
+    // "80" becomes 0.8. Anything missing or odd means 100%.
+    function percent(value, lowest) {
+        const n = Number(value || 100)
+        return isNaN(n) ? 1 : Math.max(lowest, Math.min(100, n)) / 100
+    }
 
     property date now: new Date()
     // Always five characters; a one-digit hour in 12-hour time leaves the first flap blank.
@@ -114,28 +122,35 @@ Rectangle {
 
     // Shift a little every minute so no pixel stays lit all night.
     readonly property int minute: now.getHours() * 60 + now.getMinutes()
-    readonly property real cardW: Math.min(width * 0.19, height * 0.45)
+    readonly property bool stacked: height > width
+    readonly property real cardW: sizeFactor * (stacked
+        ? Math.min(width * 0.38, height * 0.22)
+        : Math.min(width * 0.19, height * 0.45))
 
     Column {
         x: (root.width - width) / 2 + Math.sin(root.minute * 0.7) * root.width * 0.02
         y: (root.height - height) / 2 + Math.cos(root.minute * 0.45) * root.height * 0.03
         spacing: root.cardW * 0.1
 
-        Row {
+        // Hours and minutes: side by side, or stacked on a vertical screen.
+        Grid {
             id: row
-            spacing: root.cardW * 0.07
+            columns: root.stacked ? 1 : 2
+            spacing: root.cardW * (root.stacked ? 0.2 : 0.34)
             Repeater {
-                model: [0, 1, -1, 3, 4]
-                Item {
-                    id: slot
+                model: [0, 3]
+                Row {
+                    id: pair
                     required property int modelData
-                    width: modelData < 0 ? root.cardW * 0.2 : root.cardW
-                    height: root.cardW * 1.6
-                    Flap {
-                        visible: slot.modelData >= 0
-                        anchors.fill: parent
-                        digit: slot.modelData < 0 ? "" : root.digits.charAt(slot.modelData)
-                        ink: slot.modelData < 2 ? root.hourColor : root.minuteColor
+                    spacing: root.cardW * 0.07
+                    Repeater {
+                        model: 2
+                        Flap {
+                            required property int index
+                            width: root.cardW; height: root.cardW * 1.6
+                            digit: root.digits.charAt(pair.modelData + index)
+                            ink: pair.modelData === 0 ? root.hourColor : root.minuteColor
+                        }
                     }
                 }
             }
@@ -151,6 +166,9 @@ Rectangle {
             font.pixelSize: root.cardW * 0.14
         }
     }
+
+    // Dims everything, whatever the theme's colors are.
+    Rectangle { anchors.fill: parent; color: "black"; opacity: 1 - root.brightness }
 
     // Any key, click, scroll, touch or real mouse movement closes it.
     Item { focus: true; Keys.onPressed: root.dismissed() }
