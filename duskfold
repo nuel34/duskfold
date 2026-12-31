@@ -11,7 +11,9 @@ set -u
 data="${DUSKFOLD_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/duskfold}"
 settings_file="${XDG_CONFIG_HOME:-$HOME/.config}/duskfold/settings"
 omarchy_colors="$HOME/.local/state/omarchy/current/theme/colors.toml"
-pidfile="${XDG_RUNTIME_DIR:-/tmp}/duskfold-$UID-${WAYLAND_DISPLAY:-${DISPLAY:-none}}.pid"
+# Never in /tmp, where another user could put a file or link of the same name first.
+rundir="${XDG_RUNTIME_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}}"
+pidfile="$rundir/duskfold-$UID-${WAYLAND_DISPLAY:-${DISPLAY:-none}}.pid"
 self=$(realpath "$0")
 
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -80,6 +82,7 @@ show() {
   local runner json
   running && exit 0
   json=$(settings_json)
+  mkdir -p "$rundir"
   echo $$ >"$pidfile"
   if [[ ${DUSKFOLD_MODE:-} != window ]] && overlay_works; then
     DUSKFOLD_SETTINGS=$json exec qs -p "$data/overlay.qml"
