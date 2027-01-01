@@ -162,9 +162,124 @@ watch_problem() {
   fi
 }
 
-# Watch after every login, from now on.
+# --- Hypridle: when it runs, it starts the clock, so its own file holds the time. ---
+hypridle_conf="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hypridle.conf"
+off_mark="#duskfold-off# "   # in front of each line of a block that is turned off
+
+using_hypridle() { [[ -f $hypridle_conf ]] && pgrep -x -u "$UID" hypridle >/dev/null 2>&1; }
+
+# One line for each "listener" block: first line, last line, line of the time, the time, off?, command.
+hypridle_blocks() {
+  awk -v mark="$off_mark" '
+    { line = $0; off = index(line, mark) == 1; if (off) line = substr(line, length(mark) + 1) }
+    line ~ /^[ \t]*listener[ \t]*\{/ { inside = 1; first = NR; at = 0; secs = "-"; cmd = "-"; isoff = off; next }
+    !inside { next }
+    line ~ /^[ \t]*timeout[ \t]*=/ { at = NR; secs = line; sub(/^[^=]*=[ \t]*/, "", secs); sub(/[ \t#].*/, "", secs) }
+    line ~ /^[ \t]*on-timeout[ \t]*=/ { cmd = line; sub(/^[^=]*=[ \t]*/, "", cmd) }
+    line ~ /^[ \t]*\}/ { if (at) print first, NR, at, secs, isoff, cmd; inside = 0 }
+  ' "$hypridle_conf"
+}
+
+# Find the block that starts Duskfold, by itself or through a script of the user's.
+# Sets block_first, block_last, block_at, block_secs, block_off and block_script.
+find_block() {
+  local first last at secs off cmd file
+  block_first=""
+  while read -r first last at secs off cmd; do
+    block_script=""
+    if [[ $cmd != *duskfold* ]]; then
+      file=${cmd%% *}; file=${file/#\~/$HOME}; file=${file/#\$HOME/$HOME}
+      [[ $file == /* && -f $file ]] && grep -qIi duskfold "$file" || continue
+      block_script=$file
+    fi
+    block_first=$first block_last=$last block_at=$at block_secs=$secs block_off=$off
+    return 0
+  done < <(hypridle_blocks)
+  return 1
+}
+
+hypridle_restart() {
+  if systemctl --user --quiet is-active hypridle 2>/dev/null; then
+    # Forget earlier restarts, or systemd refuses after a few quick changes.
+    systemctl --user reset-failed hypridle 2>/dev/null
+    systemctl --user restart hypridle
+  else
+    pkill -x -u "$UID" hypridle
+    setsid hypridle </dev/null >/dev/null 2>&1 &
+  fi
+  sleep 0.5
+  pgrep -x -u "$UID" hypridle >/dev/null
+}
+
+# Set the time, or turn the clock's block off. $1: seconds, or "off".
+hypridle_set() {
+  local old new
+  old=$(<"$hypridle_conf")
+  if find_block; then
+    new=$(awk -v mark="$off_mark" -v first="$block_first" -v last="$block_last" -v at="$block_at" -v secs="$1" '
+      NR >= first && NR <= last {
+        if (index($0, mark) == 1) $0 = substr($0, length(mark) + 1)
+        if (secs == "off") $0 = mark $0
+        else if (NR == at) sub(/=[ \t]*[^ \t#]*/, "= " secs)
+      }
+      { print }' "$hypridle_conf")
+  elif [[ $1 == off ]]; then
+    return 0
+  else
+    new="$old
+
+# Duskfold clock screensaver. Its time is set in Duskfold Settings.
+listener {
+    timeout = $1
+    on-timeout = \"$self\" idle
+    on-resume = \"$self\" stop
+}"
+  fi
+  [[ -n $new && $new != "$old" ]] || return 0
+  [[ -e $hypridle_conf.before-duskfold ]] || cp -L "$hypridle_conf" "$hypridle_conf.before-duskfold" || return 1
+  # Written in place, so a link to a dotfiles folder stays a link.
+  printf '%s\n' "$new" >"$hypridle_conf"
+  if ! hypridle_restart; then
+    # Hypridle usually locks the screen too, so never leave it broken.
+    printf '%s\n' "$old" >"$hypridle_conf"
+    hypridle_restart
+    echo "duskfold: Hypridle did not start with the new time, so the old file is back." >&2
+    return 1
+  fi
+}
+
+# What Hypridle does to the screen before the clock could show: "300 locks" or "600 turns off".
+hypridle_limit() {
+  local first last at secs off cmd
+  hypridle_blocks | while read -r first last at secs off cmd; do
+    [[ $off == 0 && $secs =~ ^[0-9]+$ ]] || continue
+    case "$cmd" in
+      # A script of the user's may well show the clock on a locked screen.
+      *lock-session* | *hyprlock* | *swaylock*) [[ -n $block_script ]] || echo "$secs locks" ;;
+      *dpms* | *display\ off*) echo "$secs turns off" ;;
+    esac
+  done | sort -n | head -1
+}
+
+# The time chosen in the settings, or the usual one.
+chosen_secs() {
+  local secs
+  secs=$(sed -n 's/^idleSeconds=//p' "$settings_file" 2>/dev/null | tail -1)
+  echo "${secs:-150}"
+}
+
+# --- Showing the clock when away: with Hypridle if it runs, or else our own watcher. ---
+
+# From now on and after every login. $1: seconds (default: as it was).
 autostart_on() {
   local problem
+  if using_hypridle; then
+    stop_watching
+    if [[ -n ${1:-} ]]; then hypridle_set "$1"
+    elif find_block && [[ $block_secs =~ ^[0-9]+$ ]]; then hypridle_set "$block_secs"
+    else hypridle_set "$(chosen_secs)"; fi
+    return
+  fi
   mkdir -p "$(dirname "$autostart")"
   printf '%s\n' '[Desktop Entry]' Type=Application Name=Duskfold 'Comment=Folding clock screensaver' \
     "Exec=\"$self\" watch" "TryExec=$self" Icon=duskfold >"$autostart"
@@ -178,9 +293,14 @@ autostart_on() {
   fi
 }
 
-autostart_off() {
+stop_watching() {
   rm -f "$autostart"
   if watching; then kill "$(cat "$watch_pidfile")"; fi
+}
+
+autostart_off() {
+  stop_watching
+  if using_hypridle; then hypridle_set off; fi
 }
 
 # Stop watching, and let go of what the watcher started.
@@ -194,7 +314,7 @@ watch_child=""
 watch() {
   local secs=${1:-} problem
   if [[ -z $secs ]]; then
-    secs=$(sed -n 's/^idleSeconds=//p' "$settings_file" 2>/dev/null | tail -1)
+    secs=$(chosen_secs)
     # The settings window sends HUP after a new waiting time: start over with it.
     trap 'end_watch; exec "$self" watch' HUP
     mkdir -p "$rundir"
@@ -202,7 +322,6 @@ watch() {
   fi
   trap end_watch EXIT
   trap 'exit 0' TERM INT
-  secs=${secs:-150}
   [[ $secs =~ ^[1-9][0-9]*$ ]] || { echo "duskfold: seconds must be a whole number" >&2; exit 1; }
   problem=$(watch_problem)
   [[ -z $problem ]] || { echo "duskfold: $problem" >&2; exit 1; }
@@ -225,21 +344,39 @@ save_setting() {
   { [[ -z $rest ]] || printf '%s\n' "$rest"; [[ -z $2 ]] || printf '%s=%s\n' "$1" "$2"; } >"$settings_file"
 }
 
+# What the settings window needs to know about the waiting time, as the end of a JSON object.
+idle_json() {
+  local auto=false problem="" limit=""
+  if using_hypridle; then
+    if find_block; then
+      [[ $block_off == 1 ]] || auto=true
+      if [[ $block_secs =~ ^[0-9]+$ ]]; then printf '"idleSeconds":"%s",' "$block_secs"; fi
+    fi
+    limit=$(hypridle_limit)
+    printf '"tool":"Hypridle","limitSeconds":"%s","limit":"%s",' "${limit%% *}" "${limit#* }"
+  else
+    if watching || [[ -e $autostart ]]; then auto=true; fi
+    problem=$(watch_problem)
+  fi
+  printf '"problem":"%s","autostart":"%s"}' "$problem" "$auto"
+}
+
 settings_window() {
-  local runner line keys problem auto=off
-  keys='twelveHour|leadingZero|showAmPm|size|brightness|hourColor|minuteColor|font|idleSeconds|burnIn'
+  local runner line keys key value json block_script=""
+  keys='twelveHour|leadingZero|showAmPm|size|brightness|hourColor|minuteColor|font|idleSeconds|burnIn|autostart'
   runner=$(qml_runner)
   [[ -n $runner ]] || { echo "duskfold: Qt 6's qml program was not found." >&2; exit 1; }
-  if watching || [[ -e $autostart ]]; then auto=on; fi
-  problem=$(watch_problem)
-  QT_FORCE_STDERR_LOGGING=1 "$runner" "$data/settings.qml" -- "$auto" "${problem:-ok}" "$(settings_json)" 2>&1 | while IFS= read -r line; do
+  json=$(settings_json); json=${json%\}}
+  [[ $json == "{" ]] || json+=","
+  QT_FORCE_STDERR_LOGGING=1 "$runner" "$data/settings.qml" -- "$json$(idle_json)" 2>&1 | while IFS= read -r line; do
     if [[ $line =~ (^|[[:space:]])($keys)=([a-zA-Z0-9\ #._-]*)$ ]]; then
-      save_setting "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
-      if [[ ${BASH_REMATCH[2]} == idleSeconds ]] && watching; then
-        kill -HUP "$(cat "$watch_pidfile")"
-      fi
-    elif [[ $line == *autostart=true ]]; then autostart_on
-    elif [[ $line == *autostart=false ]]; then autostart_off
+      key=${BASH_REMATCH[2]} value=${BASH_REMATCH[3]}
+      case "$key=$value" in
+        # The window always sends the time first, then this.
+        autostart=true) autostart_on "$(chosen_secs)" ;;
+        autostart=*) autostart_off ;;
+        *) save_setting "$key" "$value" ;;
+      esac
     elif [[ $line == *preview ]]; then
       "$self" </dev/null >/dev/null 2>&1 &
     fi

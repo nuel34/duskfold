@@ -3,22 +3,31 @@ import QtQuick
 
 Window {
     id: win
-    // The command passes whether the clock appears by itself ("on" or "off"), what is
-    // missing for that ("ok" if nothing), then the settings.
+    // The command passes the settings, and how the clock appears by itself: whether it does
+    // (autostart), what is missing for it (problem), the tool that starts it, and when that
+    // tool locks the screen or turns it off (limitSeconds, limit).
     readonly property var args: Qt.application.arguments
-    property string problem: args[args.length - 2] === "ok" ? "" : args[args.length - 2] || ""
     property var values: {
         const last = args[args.length - 1]
         const s = last.startsWith("{") ? JSON.parse(last) : {}
         const start = { twelveHour: "false", showAmPm: "true", size: "100", brightness: "100",
-                        hourColor: "", minuteColor: "", font: "", idleSeconds: "150", burnIn: "normal" }
+                        hourColor: "", minuteColor: "", font: "", idleSeconds: "150", burnIn: "normal", autostart: "false" }
         const v = Object.assign(start, s)
-        v.autostart = args[args.length - 3] === "on" ? "true" : "false"
         if (!v.leadingZero) v.leadingZero = v.twelveHour === "true" ? "false" : "true"
         // The theme's own colors count as "nothing chosen".
         if (v.hourColor === v.themeHour && v.minuteColor === v.themeMinute) v.hourColor = v.minuteColor = ""
         return v
     }
+    readonly property bool warns: values.autostart === "true" && (!!values.problem || tooLate)
+    readonly property bool tooLate: Number(values.limitSeconds) > 0 && Number(values.idleSeconds) >= Number(values.limitSeconds)
+    readonly property string note: {
+        if (values.autostart !== "true") return "Off: it only appears when you open it."
+        if (values.problem) return values.problem
+        if (tooLate) return "Your screen " + values.limit + " after " + minutes(values.limitSeconds) + ", so choose a shorter time."
+        return values.tool ? values.tool + " shows it after " + minutes(values.idleSeconds) + "." : " "
+    }
+    function minutes(secs) { return secs % 30 === 0 ? secs / 60 + " min" : secs + " seconds" }
+
     // What the clock at the top shows.
     readonly property var shown: Object.assign({}, values, {
         hourColor: values.hourColor || values.themeHour || "",
@@ -64,7 +73,8 @@ Window {
     function chosen(option) { return Object.keys(option.set).every(k => values[k] === option.set[k]) }
     function choose(option) {
         for (const key in option.set)
-            if (values[key] !== option.set[key]) console.log(key + "=" + option.set[key])
+            // A new time goes out with "autostart", which is what applies it.
+            if (values[key] !== option.set[key] || "autostart" in option.set) console.log(key + "=" + option.set[key])
         values = Object.assign({}, values, option.set)
     }
     function step(by) {
@@ -144,9 +154,8 @@ Window {
         Text {
             x: 140
             objectName: "note"
-            readonly property bool on: win.values.autostart === "true"
-            text: on ? win.problem || " " : "Off: it appears when you open it, or when a tool like Hypridle does."
-            color: on ? "#f0a040" : "#8c8c90"; font.pixelSize: 12
+            text: win.note
+            color: win.warns ? "#f0a040" : "#8c8c90"; font.pixelSize: 12
         }
 
         Rectangle {

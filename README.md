@@ -41,13 +41,16 @@ On another distribution, or to install for your user only, see
 Open **Duskfold Settings** from your app launcher and choose a time next to
 **Appears after**. It starts right away and after every login. **Off** stops it.
 
+If you use [Hypridle](https://wiki.hypr.land/Hypr-Ecosystem/hypridle/), that's all:
+Duskfold sets the time in your Hypridle file ([details](#notes-for-some-desktops)).
+
 Some desktops need a helper to notice that you are away. The Debian, Ubuntu and
 Fedora packages normally bring it along; on Arch, install it yourself:
 
 | Your desktop | Helper |
 |---|---|
 | GNOME | none |
-| KDE Plasma, Sway, niri, Hyprland and similar, on Wayland | `swayidle` |
+| KDE Plasma, Sway, niri, Hyprland and similar, on Wayland | `swayidle`, unless Hypridle is running |
 | Any other desktop on X11 | `xprintidle` (on Fedora: `python3` and `libXScrnSaver`) |
 
 Not sure whether you use Wayland or X11? Run `echo $XDG_SESSION_TYPE`.
@@ -83,8 +86,8 @@ choice right away, and every choice is saved as you make it:
 - **Burn-in protection:** the clock opens centered, then moves very slowly so it
   doesn't burn into the screen. **Normal** moves too little to notice. **Strong** moves
   further; choose it for an OLED screen that shows the clock for hours.
-- **Appears after:** how long you must be away, or **Off**. It applies at once. If
-  another tool starts Duskfold, such as Hypridle, leave this off and set the time there.
+- **Appears after:** how long you must be away, or **Off**. It applies at once. The line
+  below it says if a helper is missing, or if your screen would lock first.
 
 **Show full screen** tries it for real. With the keyboard: up and down pick a row,
 left and right change it, Enter shows it full screen and Esc closes.
@@ -100,7 +103,7 @@ there, with one setting per line:
 | `size` | 30 to 100, in percent | `100` |
 | `brightness` | 15 to 100, in percent | `100` |
 | `burnIn` | `strong` moves the clock further, for OLED screens | `normal` |
-| `idleSeconds` | Seconds away before the clock appears | `150` |
+| `idleSeconds` | Seconds away before the clock appears (with Hypridle, its own file decides) | `150` |
 | `font` | Any installed font | TeX Gyre Heros Condensed, included |
 | `pageColor` | Background | `#000000` |
 | `cardColor` | Cards | `#121213` |
@@ -125,14 +128,15 @@ config. For Sway:
 
     exec duskfold watch
 
-**Hypridle.** If you already use it, leave **Appears after** off and add this to
-`~/.config/hypr/hypridle.conf`. The time is set here, not by `idleSeconds`:
+**Hypridle.** When Hypridle is running, **Appears after** changes
+`~/.config/hypr/hypridle.conf` and restarts Hypridle:
 
-    listener {
-        timeout = 150
-        on-timeout = duskfold idle
-        on-resume = duskfold stop
-    }
+- If a `listener` block there already starts Duskfold, directly or through a script of
+  yours, only its `timeout` changes. Otherwise a new block is added at the end.
+- **Off** puts `#duskfold-off#` in front of that block's lines. Choosing a time removes it.
+- The file as it was before the first change is kept as `hypridle.conf.before-duskfold`.
+
+Choose a shorter time than the one that locks your screen.
 
 **Omarchy.** The numbers use the current theme's colors unless you choose your own.
 
