@@ -116,8 +116,8 @@ Rectangle {
                     GradientStop { position: 0.7; color: "#00ffffff" }
                 }
             }
+            Rectangle { anchors.fill: parent; radius: card.radius; color: root.pageColor; opacity: half.shade }
         }
-        Rectangle { anchors.fill: parent; color: root.pageColor; opacity: half.shade }
     }
 
     // One card. The old top half falls to the fold, then the new bottom half lands.
