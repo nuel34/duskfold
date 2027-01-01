@@ -14,7 +14,7 @@ Rectangle {
     readonly property bool showAmPm: twelveHour && settings.showAmPm !== "false"
     readonly property real sizeFactor: percent(settings.size, 30)
     readonly property real brightness: percent(settings.brightness, 15)
-    readonly property string fontFamily: settings.font || "Adwaita Sans"
+    readonly property string fontFamily: settings.font || ownFont.name || "Adwaita Sans"
     readonly property color pageColor: settings.pageColor || "#000000"
     readonly property color cardColor: settings.cardColor || "#121213"
     readonly property color hourColor: settings.hourColor || "#e9a15b"
@@ -47,6 +47,9 @@ Rectangle {
         }
     }
 
+    // Comes with Duskfold, so the clock looks the same on every computer.
+    FontLoader { id: ownFont; source: "fonts/texgyreheroscn-bold.otf" }
+
     // Measures the font, so any font fills the card and sits centered on the fold.
     TextMetrics {
         id: metrics
@@ -55,7 +58,11 @@ Rectangle {
         font.pixelSize: 100
         text: "00"
     }
-    readonly property real digitSize: Math.min(0.8, 88 / Math.max(1, metrics.advanceWidth))
+    readonly property real digitHeight: Math.max(1, metrics.tightBoundingRect.height) / 100
+    // As wide as 88% of the card, unless that makes the numbers too tall.
+    readonly property real digitSize: Math.min(0.74 / digitHeight, 88 / Math.max(1, metrics.advanceWidth))
+    // Wide fonts come out short, so those are drawn up to 25% taller. Narrow ones keep their shape.
+    readonly property real stretch: Math.max(1, Math.min(1.25, 0.7 / (digitHeight * digitSize)))
     readonly property real digitMiddle: (metrics.tightBoundingRect.y + metrics.tightBoundingRect.height / 2) / 100
 
     // Half of a card: the top or the bottom of the same picture.
@@ -92,8 +99,7 @@ Rectangle {
                 font.family: root.fontFamily
                 font.weight: Font.ExtraBold
                 font.pixelSize: Math.max(1, card.height * root.digitSize)
-                // A little taller than the font draws them, to fill the card.
-                transform: Scale { origin.y: card.height / 2 - digits.y; yScale: 1.25 }
+                transform: Scale { origin.y: card.height / 2 - digits.y; yScale: root.stretch }
             }
             Text {
                 x: card.width * 0.06

@@ -77,7 +77,7 @@ choice right away:
 - **Time format:** 24-hour (21:05), or 12-hour with or without AM/PM and a leading zero
 - **Size** and **Brightness**
 - **Numbers:** their color
-- **Font:** the default, or a few common ones you have installed
+- **Font:** the included one, or a few common ones you have installed
 - **Appears after:** how long you must be away. It applies at once. If another tool
   starts Duskfold, such as Hypridle, set the time in that tool instead.
 
@@ -95,7 +95,7 @@ there, with one setting per line:
 | `size` | 30 to 100, in percent | `100` |
 | `brightness` | 15 to 100, in percent | `100` |
 | `idleSeconds` | Seconds away before the clock appears | `150` |
-| `font` | Any installed font | `Adwaita Sans` |
+| `font` | Any installed font | TeX Gyre Heros Condensed, included |
 | `pageColor` | Background | `#000000` |
 | `cardColor` | Cards | `#121213` |
 | `hourColor` | Hours | `#e9a15b` |
@@ -109,7 +109,8 @@ For example:
     hourColor=#7fc8a9
 
 Changes show the next time the clock opens. After changing `idleSeconds` in the file,
-log out and back in. If the font isn't installed, your system's default font is used.
+log out and back in. If the font you name isn't
+installed, your system's default font is used.
 
 ## Notes for some desktops
 
@@ -156,6 +157,8 @@ Your settings stay in `~/.config/duskfold`. Delete that folder to remove them to
 
 - `duskfold`: the command. Picks how to show the clock and watches for idle time.
 - `qml/Face.qml`: the clock itself.
+- `qml/fonts/`: the font for the numbers, TeX Gyre Heros Condensed Bold by GUST, under
+  the GUST Font License in the same folder.
 - `qml/overlay.qml`, `qml/window.qml`: the two ways of putting it on screen.
 - `qml/settings.qml`: the settings window.
 - `tests/`: run with `QT_QPA_PLATFORM=offscreen qmltestrunner -input tests`.
