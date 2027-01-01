@@ -182,12 +182,14 @@ Rectangle {
         }
     }
 
-    // Open exactly centered, then creep up to about ten pixels (on a 1080p screen) around
-    // the center, one at a time, so the edges don't burn in. Too slow and small to notice.
+    // Open exactly centered, then creep around the center one pixel at a time, so nothing
+    // burns in. On a 1080p screen that is up to about 10 pixels, too few to notice. Strong
+    // protection goes up to about 70, nearly the width of a digit's strokes.
+    readonly property bool strong: settings.burnIn === "strong"
     property date opened: new Date()
     readonly property real hoursPassed: Math.max(0, now.getTime() - opened.getTime()) / 3600000
-    readonly property int driftX: Math.round(Math.sin(hoursPassed * Math.PI) * width * 0.005)
-    readonly property int driftY: Math.round(Math.sin(hoursPassed * Math.PI * 1.3) * height * 0.01)
+    readonly property int driftX: Math.round(Math.sin(hoursPassed * Math.PI) * width * (strong ? 0.04 : 0.005))
+    readonly property int driftY: Math.round(Math.sin(hoursPassed * Math.PI * 1.3) * height * (strong ? 0.06 : 0.01))
     readonly property bool stacked: height > width
     readonly property real cardW: sizeFactor * (stacked
         ? Math.min(width * 0.8, height * 0.4)

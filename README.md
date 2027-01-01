@@ -80,6 +80,9 @@ choice right away:
 - **Size** and **Brightness**
 - **Numbers:** their color
 - **Font:** the included one, or a few common ones you have installed
+- **Burn-in protection:** the clock opens centered, then moves very slowly so it
+  doesn't burn into the screen. **Normal** moves too little to notice. **Strong** moves
+  further; choose it for an OLED screen that shows the clock for hours.
 - **Appears after:** how long you must be away, or **Off**. It applies at once. If
   another tool starts Duskfold, such as Hypridle, leave this off and set the time there.
 
@@ -96,6 +99,7 @@ there, with one setting per line:
 | `showAmPm` | `false` hides AM and PM in 12-hour time | `true` |
 | `size` | 30 to 100, in percent | `100` |
 | `brightness` | 15 to 100, in percent | `100` |
+| `burnIn` | `strong` moves the clock further, for OLED screens | `normal` |
 | `idleSeconds` | Seconds away before the clock appears | `150` |
 | `font` | Any installed font | TeX Gyre Heros Condensed, included |
 | `pageColor` | Background | `#000000` |

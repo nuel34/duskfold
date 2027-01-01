@@ -9,7 +9,7 @@ Window {
         const last = args[args.length - 1]
         const s = last.startsWith("{") ? JSON.parse(last) : {}
         const start = { twelveHour: "false", showAmPm: "true", size: "100", brightness: "100",
-                        hourColor: "", minuteColor: "", font: "", idleSeconds: "150" }
+                        hourColor: "", minuteColor: "", font: "", idleSeconds: "150", burnIn: "normal" }
         const v = Object.assign(start, s)
         v.autostart = args[args.length - 2] === "on" ? "true" : "false"
         if (!v.leadingZero) v.leadingZero = v.twelveHour === "true" ? "false" : "true"
@@ -45,6 +45,8 @@ Window {
             { label: values.themeHour ? "Theme" : "Default", set: { hourColor: "", minuteColor: "" } },
             ink("Silver", "#d2d2d4"), ink("Amber", "#f0a040"), ink("Green", "#7fc8a9"), ink("Blue", "#7aa8e0"), ink("Red", "#e06c6c")] },
         { key: "font", title: "Font", options: [one("font", "Default", "")].concat(fonts.map(f => one("font", f, f))) },
+        { key: "burnIn", title: "Burn-in protection", options: [
+            one("burnIn", "Normal", "normal"), one("burnIn", "Strong, for OLED screens", "strong")] },
         { key: "wait", title: "Appears after", options: [one("autostart", "Off", "false")].concat(
             [["1 min", 60], ["2½ min", 150], ["5 min", 300], ["10 min", 600], ["15 min", 900]]
                 .map(o => ({ label: o[0], set: { idleSeconds: String(o[1]), autostart: "true" } }))) }
@@ -53,7 +55,7 @@ Window {
 
     visible: true
     title: "Duskfold Settings"
-    width: 640; height: 636
+    width: 660; height: 688
     minimumWidth: width; maximumWidth: width; minimumHeight: height; maximumHeight: height
     color: "#000000"
 
@@ -74,7 +76,7 @@ Window {
 
     Column {
         anchors.centerIn: parent
-        width: 592
+        width: 612
         spacing: 10
         focus: true
         Keys.onLeftPressed: win.step(-1)
@@ -102,7 +104,7 @@ Window {
                 }
                 Row {
                     id: choices
-                    x: 120; width: parent.width - x; height: parent.height
+                    x: 140; width: parent.width - x; height: parent.height
                     spacing: 6
                     Repeater {
                         model: section.row.options.length
@@ -138,7 +140,7 @@ Window {
         }
 
         Text {
-            x: 120
+            x: 140
             opacity: win.values.autostart === "true" ? 0 : 1
             text: "Off: it appears when you open it, or when a tool like Hypridle does."
             color: "#8c8c90"; font.pixelSize: 12
