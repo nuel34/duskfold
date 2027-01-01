@@ -3,15 +3,17 @@ import QtQuick
 
 Window {
     id: win
-    // The command passes whether the clock appears by itself ("on" or "off"), then the settings.
+    // The command passes whether the clock appears by itself ("on" or "off"), what is
+    // missing for that ("ok" if nothing), then the settings.
     readonly property var args: Qt.application.arguments
+    property string problem: args[args.length - 2] === "ok" ? "" : args[args.length - 2] || ""
     property var values: {
         const last = args[args.length - 1]
         const s = last.startsWith("{") ? JSON.parse(last) : {}
         const start = { twelveHour: "false", showAmPm: "true", size: "100", brightness: "100",
                         hourColor: "", minuteColor: "", font: "", idleSeconds: "150", burnIn: "normal" }
         const v = Object.assign(start, s)
-        v.autostart = args[args.length - 2] === "on" ? "true" : "false"
+        v.autostart = args[args.length - 3] === "on" ? "true" : "false"
         if (!v.leadingZero) v.leadingZero = v.twelveHour === "true" ? "false" : "true"
         // The theme's own colors count as "nothing chosen".
         if (v.hourColor === v.themeHour && v.minuteColor === v.themeMinute) v.hourColor = v.minuteColor = ""
@@ -141,9 +143,10 @@ Window {
 
         Text {
             x: 140
-            opacity: win.values.autostart === "true" ? 0 : 1
-            text: "Off: it appears when you open it, or when a tool like Hypridle does."
-            color: "#8c8c90"; font.pixelSize: 12
+            objectName: "note"
+            readonly property bool on: win.values.autostart === "true"
+            text: on ? win.problem || " " : "Off: it appears when you open it, or when a tool like Hypridle does."
+            color: on ? "#f0a040" : "#8c8c90"; font.pixelSize: 12
         }
 
         Rectangle {

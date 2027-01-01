@@ -151,8 +151,8 @@ With Qt older than 6.7 (Ubuntu 24.04), the edges of the numbers are slightly les
 - **"Qt 6's qml program was not found", or a module "is not installed":** install the
   packages for your distribution from
   [Install from the code](#install-from-the-code).
-- **It opens from the launcher but never by itself:** run `duskfold watch` in a
-  terminal. It says if a helper is missing. Also check that the time you set is
+- **It opens from the launcher but never by itself:** open Duskfold Settings. A line
+  under **Appears after** says if a helper is missing. Also check that the time you set is
   shorter than the time your desktop takes to lock or turn off the screen.
 - **A bar or dock stays visible on top:** install Quickshell, if your desktop
   supports it.

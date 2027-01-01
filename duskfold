@@ -171,7 +171,6 @@ autostart_on() {
   problem=$(watch_problem)
   if [[ -n $problem ]]; then
     echo "duskfold: $problem" >&2
-    have notify-send && notify-send -a Duskfold -i duskfold Duskfold "$problem"
   elif watching; then
     kill -HUP "$(cat "$watch_pidfile")"
   else
@@ -227,12 +226,13 @@ save_setting() {
 }
 
 settings_window() {
-  local runner line keys auto=off
+  local runner line keys problem auto=off
   keys='twelveHour|leadingZero|showAmPm|size|brightness|hourColor|minuteColor|font|idleSeconds|burnIn'
   runner=$(qml_runner)
   [[ -n $runner ]] || { echo "duskfold: Qt 6's qml program was not found." >&2; exit 1; }
   if watching || [[ -e $autostart ]]; then auto=on; fi
-  QT_FORCE_STDERR_LOGGING=1 "$runner" "$data/settings.qml" -- "$auto" "$(settings_json)" 2>&1 | while IFS= read -r line; do
+  problem=$(watch_problem)
+  QT_FORCE_STDERR_LOGGING=1 "$runner" "$data/settings.qml" -- "$auto" "${problem:-ok}" "$(settings_json)" 2>&1 | while IFS= read -r line; do
     if [[ $line =~ (^|[[:space:]])($keys)=([a-zA-Z0-9\ #._-]*)$ ]]; then
       save_setting "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
       if [[ ${BASH_REMATCH[2]} == idleSeconds ]] && watching; then

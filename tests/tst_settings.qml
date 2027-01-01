@@ -21,6 +21,11 @@ TestCase {
         }
         compare(win.values.leadingZero, "true")
         compare(win.values.size, "60", "other choices are kept")
+        const note = findChild(win.contentItem, "note")
+        win.problem = "Install something."
+        compare(note.text, "Install something.", "says why it will not appear by itself")
+        mouseClick(findChild(win.contentItem, "wait0"))
+        verify(note.text.startsWith("Off"))
         mouseClick(findChild(win.contentItem, "preview"))
     }
 }

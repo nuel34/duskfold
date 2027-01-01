@@ -11,9 +11,10 @@ X
 # The stand-in settings window "chooses" whatever is in the file.
 cat >"$home/bin/qml6" <<'X'
 #!/bin/bash
+echo "${*: -2:1}" >"$HOME/problem"
 while IFS= read -r line; do echo "qml: $line" >&2; done <"$HOME/choices"
 X
-printf '#!/bin/bash\nexit 1\n' | tee "$home/bin/gdbus" >"$home/bin/notify-send"
+printf '#!/bin/bash\nexit 1\n' >"$home/bin/gdbus"
 chmod +x "$home"/bin/*
 run() { env -u HYPRLAND_INSTANCE_SIGNATURE -u XDG_DATA_HOME HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_RUNTIME_DIR="$home/run" WAYLAND_DISPLAY=test PATH="$home/bin:$PATH" "$@"; }
 choose() { printf '%s\n' "$@" >"$home/choices"; run "$cmd" settings; sleep 0.7; }
@@ -39,6 +40,12 @@ check "a new time applies at once" "$(grep start "$home/log" | tail -1)" "start 
 choose autostart=false
 check "Off stops watching" "$(last)" stop
 check "Off removes the autostart entry" "$(ls "$home/.config/autostart")" ""
+check "nothing is missing with swayidle" "$(cat "$home/problem")" ok
+if ! command -v swayidle >/dev/null; then
+  mv "$home/bin/swayidle" "$home/swayidle"; choose
+  check "the window is told when swayidle is missing" "$(cat "$home/problem")" "Install swayidle to show the clock when you are away."
+  mv "$home/swayidle" "$home/bin/swayidle"
+fi
 run ./install.sh >/dev/null; sleep 0.7
 check "installs with autostart" "$(last)" "start 600"
 run ./install.sh --remove >/dev/null; sleep 0.7
