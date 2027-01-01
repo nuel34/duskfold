@@ -87,7 +87,7 @@ Window {
         Keys.onEscapePressed: Qt.quit()
 
         // The real clock, so every choice shows at once.
-        Face { width: parent.width; height: 210; preview: true; settings: win.shown }
+        Face { width: parent.width; height: 184; preview: true; settings: win.shown }
 
         Repeater {
             model: win.rows.length   // a number, so choosing something doesn't rebuild the rows
@@ -153,6 +153,12 @@ Window {
             border.width: 2; border.color: win.current === win.rows.length ? "#ffffff" : "transparent"
             Text { anchors.centerIn: parent; text: "Show full screen"; color: "#000000"; font.pixelSize: 14; font.bold: true }
             MouseArea { anchors.fill: parent; onClicked: win.preview() }
+        }
+
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: "Changes are saved automatically. Close this window when you're done."
+            color: "#8c8c90"; font.pixelSize: 12
         }
     }
 }

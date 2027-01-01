@@ -74,7 +74,7 @@ Open **Duskfold** from your app launcher to see the clock right away.
 ## Settings
 
 Open **Duskfold Settings** from your app launcher. The clock at the top shows each
-choice right away:
+choice right away, and every choice is saved as you make it:
 
 - **Time format:** 24-hour (21:05), or 12-hour with or without AM/PM and a leading zero
 - **Size** and **Brightness**
