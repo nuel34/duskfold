@@ -10,11 +10,10 @@ TestCase {
         const component = Qt.createComponent("../qml/settings.qml")
         const win = createTemporaryObject(component, test)
         verify(win); tryVerify(() => win.contentItem.width > 0); wait(50)
-        win.ownWait = true; wait(50)
         for (const [name, key, value] of [["format1", "twelveHour", "true"], ["format3", "showAmPm", "false"],
                                           ["size0", "size", "60"], ["brightness0", "brightness", "35"],
                                           ["color2", "hourColor", "#f0a040"], ["color0", "hourColor", ""],
-                                          ["wait2", "idleSeconds", "300"], ["format0", "twelveHour", "false"]]) {
+                                          ["wait3", "idleSeconds", "300"], ["wait0", "autostart", "false"], ["wait2", "autostart", "true"], ["format0", "twelveHour", "false"]]) {
             const item = findChild(win.contentItem, name)
             verify(item, name)
             mouseClick(item)

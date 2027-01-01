@@ -1,4 +1,4 @@
-<img src="duskfold.svg" width="112" alt="Duskfold logo">
+<img src="share/duskfold.svg" width="112" alt="Duskfold logo">
 
 # Duskfold
 
@@ -13,49 +13,53 @@ time changes.
 
 Duskfold does not lock your computer. Your desktop's own screen lock still does that.
 
-## 1. Install the requirements
+![The clock: 19 on one black card, 03 on the other](docs/duskfold.png)
 
-You need Qt 6 and its `qml` program:
+## 1. Install
 
-| Distribution | Command |
+Download the file for your system from the
+[latest release](https://github.com/nuel34/duskfold/releases/latest), then run the
+command in the folder you saved it to:
+
+| System | Command |
 |---|---|
-| Arch | `sudo pacman -S qt6-declarative qt6-wayland` |
-| Fedora | `sudo dnf install qt6-qtdeclarative-devel qt6-qtwayland` |
-| Debian, Ubuntu | `sudo apt install qml-qt6 qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtqml-models qml6-module-qtqml-workerscript qt6-wayland` |
+| Debian 13, Ubuntu 24.04 and newer | `sudo apt install ./duskfold_*_all.deb` |
+| Fedora 44 and newer | `sudo dnf install ./duskfold-*.noarch.rpm` |
+| Arch and its relatives | `sudo pacman -U ./duskfold-*-any.pkg.tar.zst` |
 
-To start by itself when you are away, some desktops also need a helper:
+To update, install the newer file the same way.
 
-| Your desktop | Also install |
+Optional: to check that a download was built on GitHub from this code, run
+`gh attestation verify FILE --repo nuel34/duskfold` with the
+[GitHub command line](https://cli.github.com).
+
+On another distribution, or to install for your user only, see
+[Install from the code](#install-from-the-code).
+
+## 2. Let it appear by itself
+
+Open **Duskfold Settings** from your app launcher and choose a time next to
+**Appears after**. It starts right away and after every login. **Off** stops it.
+
+Some desktops need a helper to notice that you are away. The Debian, Ubuntu and
+Fedora packages normally bring it along; on Arch, install it yourself:
+
+| Your desktop | Helper |
 |---|---|
-| GNOME | nothing |
+| GNOME | none |
 | KDE Plasma, Sway, niri, Hyprland and similar, on Wayland | `swayidle` |
 | Any other desktop on X11 | `xprintidle` (on Fedora: `python3` and `libXScrnSaver`) |
 
 Not sure whether you use Wayland or X11? Run `echo $XDG_SESSION_TYPE`.
 
+Turn off your desktop's own screensaver so the two don't overlap.
+
 Optional: with [Quickshell](https://quickshell.org) installed, Duskfold also covers
 bars and docks on desktops that allow it, such as Hyprland, Sway and KDE Plasma.
 
-## 2. Install Duskfold
-
-Download it with `git` and run the installer:
-
-    git clone https://github.com/nuel34/duskfold.git
-    cd duskfold
-    ./install.sh
-
-This installs it for your user only and needs no administrator rights. Log out and
-back in once so it can start watching for when you are away.
-
-If you only want to open it yourself, use `./install.sh --no-autostart`.
-
-Turn off your desktop's own screensaver so the two don't overlap.
-
 ## 3. Use it
 
-Open **Duskfold** from your app launcher to see the clock right away. After that it
-appears by itself when you have been away for a while (150 seconds unless you
-[change it](#settings)).
+Open **Duskfold** from your app launcher to see the clock right away.
 
 | Command | What it does |
 |---|---|
@@ -64,10 +68,8 @@ appears by itself when you have been away for a while (150 seconds unless you
 | `duskfold settings` | Open the settings window |
 | `duskfold 12h`, `duskfold 24h` | Choose the clock format |
 | `duskfold watch` | Keep watching, and show the clock when you are away |
+| `duskfold autostart on`, `duskfold autostart off` | Watch after every login, or stop |
 | `duskfold idle` | Show it unless the screen is locked (for idle tools) |
-
-If the command is not found, use `~/.local/bin/duskfold`, or add `~/.local/bin` to
-your `PATH`.
 
 ## Settings
 
@@ -78,8 +80,8 @@ choice right away:
 - **Size** and **Brightness**
 - **Numbers:** their color
 - **Font:** the included one, or a few common ones you have installed
-- **Appears after:** how long you must be away. It applies at once. If another tool
-  starts Duskfold, such as Hypridle, set the time in that tool instead.
+- **Appears after:** how long you must be away, or **Off**. It applies at once. If
+  another tool starts Duskfold, such as Hypridle, leave this off and set the time there.
 
 **Show full screen** tries it for real. With the keyboard: up and down pick a row,
 left and right change it, Enter shows it full screen and Esc closes.
@@ -117,30 +119,34 @@ installed, your system's default font is used.
 **Sway and other compositors without autostart.** Start the watcher from your
 config. For Sway:
 
-    exec ~/.local/bin/duskfold watch
+    exec duskfold watch
 
-**Hypridle.** If you already use it, install with `--no-autostart` and add this to
+**Hypridle.** If you already use it, leave **Appears after** off and add this to
 `~/.config/hypr/hypridle.conf`. The time is set here, not by `idleSeconds`:
 
     listener {
         timeout = 150
-        on-timeout = ~/.local/bin/duskfold idle
-        on-resume = ~/.local/bin/duskfold stop
+        on-timeout = duskfold idle
+        on-resume = duskfold stop
     }
 
 **Omarchy.** The numbers use the current theme's colors unless you choose your own.
 
 ## What has been tested
 
-Installing, starting when idle, closing and the settings window were tested on Fedora 45,
-Ubuntu 24.04 and Debian 13 with X11, without a full desktop. The clock itself is also
-used on Arch with Hyprland. Full GNOME and KDE Plasma desktops have not been tested yet;
+Every change is tested on Debian 13, Ubuntu 24.04 and 26.04, Fedora 44 and Arch:
+installing the package, opening the clock and settings, appearing when idle on X11,
+and uninstalling. These tests have no full desktop. The clock itself is also used on
+Arch with Hyprland. Full GNOME and KDE Plasma desktops have not been tested yet;
 please open an issue if something doesn't work there.
+
+With Qt older than 6.7 (Ubuntu 24.04), the edges of the numbers are slightly less smooth.
 
 ## If something goes wrong
 
 - **"Qt 6's qml program was not found", or a module "is not installed":** install the
-  packages for your distribution from step 1.
+  packages for your distribution from
+  [Install from the code](#install-from-the-code).
 - **It opens from the launcher but never by itself:** run `duskfold watch` in a
   terminal. It says if a helper is missing. Also check that the time you set is
   shorter than the time your desktop takes to lock or turn off the screen.
@@ -149,9 +155,37 @@ please open an issue if something doesn't work there.
 
 ## Uninstall
 
-    ./install.sh --remove
+First choose **Off** next to **Appears after** in Duskfold Settings. Then:
+
+| System | Command |
+|---|---|
+| Debian, Ubuntu | `sudo apt remove duskfold` |
+| Fedora | `sudo dnf remove duskfold` |
+| Arch | `sudo pacman -R duskfold` |
+| Installed from the code | `./install.sh --remove` |
 
 Your settings stay in `~/.config/duskfold`. Delete that folder to remove them too.
+
+## Install from the code
+
+This installs Duskfold for your user only and needs no administrator rights, apart
+from Qt 6 and its `qml` program:
+
+| Distribution | Command |
+|---|---|
+| Arch | `sudo pacman -S qt6-declarative qt6-wayland` |
+| Fedora | `sudo dnf install qt6-qtdeclarative-devel qt6-qtwayland` |
+| Debian, Ubuntu | `sudo apt install qml-qt6 qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtqml-models qml6-module-qtqml-workerscript qt6-wayland` |
+
+Add the helper for your desktop from [step 2](#2-let-it-appear-by-itself), then:
+
+    git clone https://github.com/nuel34/duskfold.git
+    cd duskfold
+    ./install.sh
+
+It appears by itself after 150 seconds away. If you only want to open it yourself, use
+`./install.sh --no-autostart`. If the command `duskfold` is not found, use
+`~/.local/bin/duskfold`, or add `~/.local/bin` to your `PATH`.
 
 ## For developers
 
@@ -161,8 +195,6 @@ Your settings stay in `~/.config/duskfold`. Delete that folder to remove them to
   the GUST Font License in the same folder.
 - `qml/overlay.qml`, `qml/window.qml`: the two ways of putting it on screen.
 - `qml/settings.qml`: the settings window.
-- `tests/`: run with `QT_QPA_PLATFORM=offscreen qmltestrunner -input tests`.
-
-## License
-
-[MIT](LICENSE)
+- `tests/`: run `tests/command.sh`, and `QT_QPA_PLATFORM=offscreen qmltestrunner -input tests`.
+- `packaging/`: builds the packages. To release, change `version` in `duskfold`, rewrite
+  `packaging/release-notes.md`, and push a tag such as `v0.1.0`.

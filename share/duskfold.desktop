@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Duskfold
+Comment=Folding clock screensaver
+Exec=duskfold
+TryExec=duskfold
+Icon=duskfold
+Categories=Utility;

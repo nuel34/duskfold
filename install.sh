@@ -6,12 +6,12 @@
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")"
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
-autostart="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/duskfold.desktop"
 bin="$HOME/.local/bin/duskfold"
 icon="$data/icons/hicolor/scalable/apps/duskfold.svg"
 
 if [[ ${1:-} == --remove ]]; then
-  rm -f "$bin" "$icon" "$autostart" "$data"/applications/duskfold{,-settings}.desktop "$data"/duskfold/{Face,overlay,window,settings}.qml "$data"/duskfold/fonts/{texgyreheroscn-bold.otf,GUST-FONT-LICENSE.txt,README.txt}
+  [[ ! -x $bin ]] || "$bin" autostart off
+  rm -f "$bin" "$icon" "$data"/applications/duskfold{,-settings}.desktop "$data"/duskfold/{Face,overlay,window,settings}.qml "$data"/duskfold/fonts/{texgyreheroscn-bold.otf,GUST-FONT-LICENSE.txt,README.txt}
   rmdir "$data/duskfold/fonts" "$data/duskfold" 2>/dev/null || true
   echo "Removed."
   exit
@@ -20,17 +20,15 @@ fi
 install -Dm755 duskfold "$bin"
 install -Dm644 -t "$data/duskfold" qml/*.qml
 install -Dm644 -t "$data/duskfold/fonts" qml/fonts/*
-install -Dm644 duskfold.svg "$icon"
-
-entry() {
-  mkdir -p "$(dirname "$1")"
-  printf '[Desktop Entry]\nType=Application\nName=%s\nComment=Folding-digit clock screensaver\nExec="%s"%s\nIcon=duskfold\nCategories=Utility;\n' "$3" "$bin" "$2" >"$1"
-}
-entry "$data/applications/duskfold.desktop" "" "Duskfold"
-entry "$data/applications/duskfold-settings.desktop" " settings" "Duskfold Settings"
+install -Dm644 share/duskfold.svg "$icon"
+for name in duskfold duskfold-settings; do
+  # The launcher may not know ~/.local/bin, so name the command in full.
+  mkdir -p "$data/applications"
+  sed -e "s|^Exec=duskfold|Exec=\"$bin\"|" -e "s|^TryExec=.*|TryExec=$bin|" "share/$name.desktop" >"$data/applications/$name.desktop"
+done
 if [[ ${1:-} == --no-autostart ]]; then
-  rm -f "$autostart"
+  rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/duskfold.desktop"
 else
-  entry "$autostart" " watch" "Duskfold"
+  "$bin" autostart on
 fi
 echo "Installed. Try it with: $bin"

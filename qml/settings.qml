@@ -3,15 +3,15 @@ import QtQuick
 
 Window {
     id: win
-    // The command passes who decides the waiting time, then the settings.
+    // The command passes whether the clock appears by itself ("on" or "off"), then the settings.
     readonly property var args: Qt.application.arguments
-    property bool ownWait: args[args.length - 2] === "duskfold"
     property var values: {
         const last = args[args.length - 1]
         const s = last.startsWith("{") ? JSON.parse(last) : {}
         const start = { twelveHour: "false", showAmPm: "true", size: "100", brightness: "100",
                         hourColor: "", minuteColor: "", font: "", idleSeconds: "150" }
         const v = Object.assign(start, s)
+        v.autostart = args[args.length - 2] === "on" ? "true" : "false"
         if (!v.leadingZero) v.leadingZero = v.twelveHour === "true" ? "false" : "true"
         // The theme's own colors count as "nothing chosen".
         if (v.hourColor === v.themeHour && v.minuteColor === v.themeMinute) v.hourColor = v.minuteColor = ""
@@ -44,16 +44,16 @@ Window {
         { key: "color", title: "Numbers", options: [
             { label: values.themeHour ? "Theme" : "Default", set: { hourColor: "", minuteColor: "" } },
             ink("Silver", "#d2d2d4"), ink("Amber", "#f0a040"), ink("Green", "#7fc8a9"), ink("Blue", "#7aa8e0"), ink("Red", "#e06c6c")] },
-        { key: "font", title: "Font", options: [one("font", "Default", "")].concat(fonts.map(f => one("font", f, f))) }
-    ].concat(ownWait ? [
-        { key: "wait", title: "Appears after", options: [["1 min", 60], ["2½ min", 150], ["5 min", 300], ["10 min", 600], ["15 min", 900]]
-            .map(o => one("idleSeconds", o[0], String(o[1]))) }
-    ] : [])
+        { key: "font", title: "Font", options: [one("font", "Default", "")].concat(fonts.map(f => one("font", f, f))) },
+        { key: "wait", title: "Appears after", options: [one("autostart", "Off", "false")].concat(
+            [["1 min", 60], ["2½ min", 150], ["5 min", 300], ["10 min", 600], ["15 min", 900]]
+                .map(o => ({ label: o[0], set: { idleSeconds: String(o[1]), autostart: "true" } }))) }
+    ]
     property int current: 0   // the row the arrow keys change; the last one is the button
 
     visible: true
     title: "Duskfold Settings"
-    width: 640; height: 610
+    width: 640; height: 636
     minimumWidth: width; maximumWidth: width; minimumHeight: height; maximumHeight: height
     color: "#000000"
 
@@ -138,10 +138,10 @@ Window {
         }
 
         Text {
-            visible: !win.ownWait
-            width: parent.width; height: 42; verticalAlignment: Text.AlignVCenter
-            text: "When it appears is set in your idle tool, such as Hypridle."
-            color: "#8c8c90"; font.pixelSize: 14
+            x: 120
+            opacity: win.values.autostart === "true" ? 0 : 1
+            text: "Off: it appears when you open it, or when a tool like Hypridle does."
+            color: "#8c8c90"; font.pixelSize: 12
         }
 
         Rectangle {

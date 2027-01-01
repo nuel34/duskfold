@@ -1,0 +1,16 @@
+# Filled in and run by packaging/build.sh.
+pkgname=duskfold
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc="Folding clock screensaver"
+arch=(any)
+url=https://github.com/nuel34/duskfold
+license=(MIT LPPL-1.3c)
+depends=(bash qt6-declarative qt6-wayland)
+optdepends=('swayidle: appear when you are away, on Wayland desktops other than GNOME'
+            'xprintidle: appear when you are away, on X11'
+            'quickshell: cover bars and docks too')
+
+package() {
+  "$DUSKFOLD_SOURCE/packaging/stage.sh" "$pkgdir"
+}

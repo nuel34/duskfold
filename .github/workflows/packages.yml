@@ -1,0 +1,90 @@
+# Builds the packages, then installs and uses each on clean systems. A tag such
+# as v0.1.0 also publishes them as a release.
+name: Packages
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Debian and Fedora packages
+        run: |
+          command -v rpmbuild >/dev/null || { sudo apt-get update -q; sudo apt-get install -y -q rpm; }
+          packaging/build.sh deb
+          packaging/build.sh rpm
+      - name: Arch package
+        run: |
+          docker run --rm -v "$PWD:/src" archlinux:latest bash -c '
+            pacman -Syu --noconfirm --needed base-devel && useradd -m builder && cp -r /src /tmp/src &&
+            chown -R builder /tmp/src && su builder -c "/tmp/src/packaging/build.sh arch" && cp /tmp/src/dist/*.zst /src/dist/'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: dist/*
+          if-no-files-found: error
+
+  check:
+    needs: build
+    name: Use it on ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['debian:13', 'ubuntu:24.04', 'ubuntu:26.04', 'fedora:44', 'archlinux:latest']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: dist
+      - name: Install it on a clean system and use it
+        run: docker run --rm -v "$PWD/packaging:/packaging:ro" -v "$PWD/dist:/dist:ro" '${{ matrix.image }}' /packaging/check-install.sh
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write # Both for the signed statement of where the packages were built.
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that the tag matches the version
+        run: test "$GITHUB_REF_NAME" = "v$(sed -n 's/^version=//p' duskfold)"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: dist
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum * >SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Duskfold ${GITHUB_REF_NAME#v}" --notes-file packaging/release-notes.md dist/*
