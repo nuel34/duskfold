@@ -3,7 +3,7 @@
 # Usage: duskfold               show it now
 #        duskfold idle          show it, unless the screen is locked
 #        duskfold stop          close it
-#        duskfold settings      choose the format, size and brightness in a window
+#        duskfold settings      choose the format, look and waiting time in a window
 #        duskfold 12h | 24h     choose the format without the window
 #        duskfold watch [SECS]  show it whenever you are away that long (default: the
 #                               idleSeconds setting, or 150)
@@ -14,16 +14,20 @@ omarchy_colors="$HOME/.local/state/omarchy/current/theme/colors.toml"
 # Never in /tmp, where another user could put a file or link of the same name first.
 rundir="${XDG_RUNTIME_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}}"
 pidfile="$rundir/duskfold-$UID-${WAYLAND_DISPLAY:-${DISPLAY:-none}}.pid"
+watch_pidfile="${pidfile%.pid}-watch.pid"
+autostart="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/duskfold.desktop"
 self=$(realpath "$0")
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
-# Is the process in the pid file really ours?
-running() {
+# Is the process in a pid file really ours? $1: pid file, $2: text in its command line.
+alive() {
   local pid
-  pid=$(cat "$pidfile" 2>/dev/null) && [[ $pid =~ ^[0-9]+$ ]] &&
-    { tr '\0' ' ' <"/proc/$pid/cmdline"; } 2>/dev/null | grep -qF "$data/"
+  pid=$(cat "$1" 2>/dev/null) && [[ $pid =~ ^[0-9]+$ ]] &&
+    { tr '\0' ' ' <"/proc/$pid/cmdline"; } 2>/dev/null | grep -qF -- "$2"
 }
+running() { alive "$pidfile" "$data/"; }
+watching() { alive "$watch_pidfile" "duskfold watch"; }
 
 stop() { running && kill "$(cat "$pidfile")"; rm -f "$pidfile"; }
 
@@ -35,19 +39,17 @@ locked() {
     [[ $(loginctl show-session "$XDG_SESSION_ID" -p LockedHint --value 2>/dev/null) == yes ]]
 }
 
-# Settings as JSON: the Omarchy theme's colors first, then the user's own on top.
+# Settings as JSON: the Omarchy theme's number colors first, then the user's own on top.
 settings_json() {
   local -A s=()
   local key value json=""
   if [[ -r $omarchy_colors ]]; then
     while IFS='=' read -r key value; do
       key=${key//[[:space:]]/}; value=${value//[\"[:space:]]/}
+      [[ $value =~ ^#[0-9a-fA-F]{6}$ ]] || continue
       case "$key" in
-        darker_background) s[pageColor]=$value ;;
-        lighter_background) s[cardColor]=$value ;;
-        accent) s[hourColor]=$value ;;
-        bright_foreground) s[minuteColor]=$value ;;
-        light_foreground) s[quietColor]=$value ;;
+        accent) s[hourColor]=$value; s[themeHour]=$value ;;
+        bright_foreground) s[minuteColor]=$value; s[themeMinute]=$value ;;
       esac
     done <"$omarchy_colors"
   fi
@@ -144,37 +146,61 @@ poll() {
   done
 }
 
+# Stop watching, and let go of what the watcher started.
+end_watch() {
+  trap - EXIT
+  [[ -n $watch_child ]] && kill "$watch_child" 2>/dev/null
+  [[ $(cat "$watch_pidfile" 2>/dev/null) == $$ ]] && rm -f "$watch_pidfile"
+}
+
+watch_child=""
 watch() {
   local secs=${1:-}
-  [[ -n $secs ]] || secs=$(sed -n 's/^idleSeconds=//p' "$settings_file" 2>/dev/null | tail -1)
+  if [[ -z $secs ]]; then
+    secs=$(sed -n 's/^idleSeconds=//p' "$settings_file" 2>/dev/null | tail -1)
+    # The settings window sends HUP after a new waiting time: start over with it.
+    trap 'end_watch; exec "$self" watch' HUP
+    mkdir -p "$rundir"
+    echo $$ >"$watch_pidfile"
+  fi
+  trap end_watch EXIT
+  trap 'exit 0' TERM INT
   secs=${secs:-150}
   [[ $secs =~ ^[1-9][0-9]*$ ]] || { echo "duskfold: seconds must be a whole number" >&2; exit 1; }
   if [[ -n $(gnome_idle_ms) ]]; then
     poll "$secs" gnome_idle_ms
   elif [[ -n ${WAYLAND_DISPLAY:-} ]]; then
     have swayidle || { echo "duskfold: install swayidle to start it when idle" >&2; exit 1; }
-    exec swayidle -w timeout "$secs" "'$self' idle &" resume "'$self' stop"
+    swayidle -w timeout "$secs" "'$self' idle &" resume "'$self' stop" &
+    watch_child=$!
+    wait "$watch_child"
   else
     [[ -n $(x11_idle_ms) ]] || { echo "duskfold: cannot read the idle time; see the README for the package to install" >&2; exit 1; }
     poll "$secs" x11_idle_ms
   fi
 }
 
-# Change one line of the settings file and keep the rest.
+# Change one line of the settings file and keep the rest. An empty value removes the line.
 save_setting() {
   local rest
   mkdir -p "$(dirname "$settings_file")"
   rest=$(grep -v "^$1=" "$settings_file" 2>/dev/null)
-  printf '%s\n' ${rest:+"$rest"} "$1=$2" >"$settings_file"
+  { [[ -z $rest ]] || printf '%s\n' "$rest"; [[ -z $2 ]] || printf '%s=%s\n' "$1" "$2"; } >"$settings_file"
 }
 
 settings_window() {
-  local runner line
+  local runner line keys waits=elsewhere
+  keys='twelveHour|leadingZero|showAmPm|size|brightness|hourColor|minuteColor|font|idleSeconds'
   runner=$(qml_runner)
   [[ -n $runner ]] || { echo "duskfold: Qt 6's qml program was not found." >&2; exit 1; }
-  QT_FORCE_STDERR_LOGGING=1 "$runner" "$data/settings.qml" -- "$(settings_json)" 2>&1 | while IFS= read -r line; do
-    if [[ $line =~ (twelveHour|size|brightness)=(true|false|[0-9]+)$ ]]; then
-      save_setting "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+  # Without our own watcher, something else (such as Hypridle) decides when the clock appears.
+  if watching || [[ -e $autostart ]]; then waits=duskfold; fi
+  QT_FORCE_STDERR_LOGGING=1 "$runner" "$data/settings.qml" -- "$waits" "$(settings_json)" 2>&1 | while IFS= read -r line; do
+    if [[ $line =~ (^|[[:space:]])($keys)=([a-zA-Z0-9\ #._-]*)$ ]]; then
+      save_setting "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
+      if [[ ${BASH_REMATCH[2]} == idleSeconds ]] && watching; then
+        kill -HUP "$(cat "$watch_pidfile")"
+      fi
     elif [[ $line == *preview ]]; then
       "$self" </dev/null >/dev/null 2>&1 &
     fi
@@ -184,8 +210,8 @@ settings_window() {
 case "${1:-}" in
   "") show ;;
   settings) settings_window ;;
-  12h) save_setting twelveHour true ;;
-  24h) save_setting twelveHour false ;;
+  12h) save_setting twelveHour true; save_setting leadingZero "" ;;
+  24h) save_setting twelveHour false; save_setting leadingZero "" ;;
   idle)
     have omarchy-toggle-enabled && omarchy-toggle-enabled screensaver-off && exit 0
     locked || show

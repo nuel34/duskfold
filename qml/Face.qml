@@ -5,17 +5,21 @@ Rectangle {
     id: root
 
     property var settings: ({})
+    property bool preview: false   // part of the settings window: ignore keys and mouse
     signal dismissed()
 
     readonly property bool twelveHour: settings.twelveHour === "true"
+    // Unless chosen, only 24-hour time has a leading zero: 09:05, but 9:05 PM.
+    readonly property bool leadingZero: settings.leadingZero ? settings.leadingZero === "true" : !twelveHour
+    readonly property bool showAmPm: twelveHour && settings.showAmPm !== "false"
     readonly property real sizeFactor: percent(settings.size, 30)
     readonly property real brightness: percent(settings.brightness, 15)
     readonly property string fontFamily: settings.font || "Adwaita Sans"
-    readonly property color pageColor: settings.pageColor || "#0b0d12"
-    readonly property color cardColor: settings.cardColor || "#1c212b"
+    readonly property color pageColor: settings.pageColor || "#000000"
+    readonly property color cardColor: settings.cardColor || "#121213"
     readonly property color hourColor: settings.hourColor || "#e9a15b"
     readonly property color minuteColor: settings.minuteColor || "#d5dae3"
-    readonly property color quietColor: settings.quietColor || "#858d9c"
+    readonly property color quietColor: settings.quietColor || "#8c8c90"
 
     // "80" becomes 0.8. Anything missing or odd means 100%.
     function percent(value, lowest) {
@@ -24,10 +28,13 @@ Rectangle {
     }
 
     property date now: new Date()
-    // Always five characters; a one-digit hour in 12-hour time leaves the first flap blank.
-    readonly property string digits: twelveHour
-        ? String(now.getHours() % 12 || 12).padStart(2, " ") + Qt.formatDateTime(now, ":mm")
-        : Qt.formatDateTime(now, "HH:mm")
+    // What each card says. AM or PM follows the hour after a space.
+    readonly property string hours: {
+        const h = twelveHour ? now.getHours() % 12 || 12 : now.getHours()
+        return String(h).padStart(leadingZero ? 2 : 1, "0")
+            + (showAmPm ? (now.getHours() < 12 ? " AM" : " PM") : "")
+    }
+    readonly property string minutes: String(now.getMinutes()).padStart(2, "0")
 
     color: pageColor
 
@@ -40,10 +47,21 @@ Rectangle {
         }
     }
 
-    // Half of a digit's card: the top or the bottom of the same picture.
+    // Measures the font, so any font fills the card and sits centered on the fold.
+    TextMetrics {
+        id: metrics
+        font.family: root.fontFamily
+        font.weight: Font.ExtraBold
+        font.pixelSize: 100
+        text: "00"
+    }
+    readonly property real digitSize: Math.min(0.8, 88 / Math.max(1, metrics.advanceWidth))
+    readonly property real digitMiddle: (metrics.tightBoundingRect.y + metrics.tightBoundingRect.height / 2) / 100
+
+    // Half of a card: the top or the bottom of the same picture.
     component Half: Item {
         id: half
-        property string digit
+        property string label   // "15", or "3 PM"
         property color ink
         property bool upper: true
         property real shade: 0
@@ -53,36 +71,68 @@ Rectangle {
         clip: true
 
         Rectangle {
+            id: card
             width: half.width
             height: half.height * 2
             y: half.upper ? 0 : -half.height
-            radius: width * 0.09
-            color: root.cardColor
+            radius: width * 0.08
+            // Each half is lit from above, like a smooth flap.
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.lighter(root.cardColor, 1.35) }
+                GradientStop { position: 0.499; color: Qt.darker(root.cardColor, 1.25) }
+                GradientStop { position: 0.501; color: root.cardColor }
+                GradientStop { position: 1; color: Qt.darker(root.cardColor, 2) }
+            }
             Text {
-                anchors.centerIn: parent
-                text: half.digit
+                id: digits
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: card.height / 2 - baselineOffset - root.digitMiddle * font.pixelSize
+                text: half.label.split(" ")[0]
                 color: half.ink
                 font.family: root.fontFamily
-                font.weight: Font.Black
-                font.pixelSize: parent.height * 0.72
+                font.weight: Font.ExtraBold
+                font.pixelSize: Math.max(1, card.height * root.digitSize)
+                // A little taller than the font draws them, to fill the card.
+                transform: Scale { origin.y: card.height / 2 - digits.y; yScale: 1.25 }
+            }
+            Text {
+                x: card.width * 0.06
+                y: card.height * 0.95 - height
+                text: half.label.split(" ")[1] || ""
+                color: root.quietColor
+                font.family: root.fontFamily
+                font.weight: Font.Bold
+                font.pixelSize: Math.max(1, card.height * 0.06)
+            }
+            // The reflection: a faint sheen over the card and its number.
+            Rectangle {
+                anchors.fill: parent
+                radius: card.radius
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#14ffffff" }
+                    GradientStop { position: 0.34; color: "#06ffffff" }
+                    GradientStop { position: 0.499; color: "#00ffffff" }
+                    GradientStop { position: 0.501; color: "#0cffffff" }
+                    GradientStop { position: 0.7; color: "#00ffffff" }
+                }
             }
         }
         Rectangle { anchors.fill: parent; color: root.pageColor; opacity: half.shade }
     }
 
-    // One digit. The old top half falls to the fold, then the new bottom half lands.
+    // One card. The old top half falls to the fold, then the new bottom half lands.
     component Flap: Item {
         id: flap
-        property string digit
+        property string label
         property color ink
-        property string from: digit
-        property string to: digit
+        property string from: label
+        property string to: label
         property real turn: 180
 
-        onDigitChanged: {
-            if (to === "" || to === digit) { from = to = digit; return }
+        onLabelChanged: {
+            if (to === "" || to === label) { from = to = label; return }
             from = to
-            to = digit
+            to = label
             fold.restart()
         }
         NumberAnimation {
@@ -92,29 +142,29 @@ Rectangle {
             easing.type: Easing.InOutQuad
         }
 
-        Half { digit: flap.to; ink: flap.ink }
-        Half { digit: flap.turn < 180 ? flap.from : flap.to; ink: flap.ink; upper: false }
+        Half { label: flap.to; ink: flap.ink }
+        Half { label: flap.turn < 180 ? flap.from : flap.to; ink: flap.ink; upper: false }
         Half {
             id: falling
             visible: flap.turn < 90
-            digit: flap.from; ink: flap.ink
+            label: flap.from; ink: flap.ink
             shade: flap.turn / 90 * 0.6
             layer.enabled: visible; layer.smooth: true
-            // Squashing toward the fold looks like turning, without spilling onto the next digit.
+            // Squashing toward the fold looks like turning, without spilling onto the next card.
             transform: Scale { origin.y: falling.height; yScale: Math.abs(Math.cos(flap.turn * Math.PI / 180)) }
         }
         Half {
             id: landing
             visible: flap.turn >= 90 && flap.turn < 180
-            digit: flap.to; ink: flap.ink; upper: false
+            label: flap.to; ink: flap.ink; upper: false
             shade: (180 - flap.turn) / 90 * 0.6
             layer.enabled: visible; layer.smooth: true
-            // Squashing toward the fold looks like turning, without spilling onto the next digit.
+            // Squashing toward the fold looks like turning, without spilling onto the next card.
             transform: Scale { origin.y: 0; yScale: Math.abs(Math.cos(flap.turn * Math.PI / 180)) }
         }
         // The fold
         Rectangle {
-            width: parent.width; height: Math.max(2, parent.height * 0.008)
+            width: parent.width; height: Math.max(1, parent.height * 0.008)
             anchors.centerIn: parent
             color: root.pageColor
         }
@@ -127,55 +177,26 @@ Rectangle {
     readonly property int driftY: Math.round(Math.cos(hoursPassed * Math.PI * 1.3) * height * 0.03)
     readonly property bool stacked: height > width
     readonly property real cardW: sizeFactor * (stacked
-        ? Math.min(width * 0.38, height * 0.22)
-        : Math.min(width * 0.19, height * 0.45))
+        ? Math.min(width * 0.8, height * 0.4)
+        : Math.min(width * 0.4, height * 0.78))
 
-    Column {
+    // Hours and minutes: side by side, or stacked on a vertical screen.
+    Grid {
         x: Math.round((root.width - width) / 2) + root.driftX
         y: Math.round((root.height - height) / 2) + root.driftY
-        spacing: root.cardW * 0.1
-
-        // Hours and minutes: side by side, or stacked on a vertical screen.
-        Grid {
-            id: row
-            columns: root.stacked ? 1 : 2
-            spacing: root.cardW * (root.stacked ? 0.2 : 0.34)
-            Repeater {
-                model: [0, 3]
-                Row {
-                    id: pair
-                    required property int modelData
-                    spacing: root.cardW * 0.07
-                    Repeater {
-                        model: 2
-                        Flap {
-                            required property int index
-                            width: root.cardW; height: root.cardW * 1.6
-                            digit: root.digits.charAt(pair.modelData + index)
-                            ink: pair.modelData === 0 ? root.hourColor : root.minuteColor
-                        }
-                    }
-                }
-            }
-        }
-
-        Text {
-            visible: root.twelveHour
-            anchors.right: row.right
-            text: root.now.getHours() < 12 ? "AM" : "PM"
-            color: root.quietColor
-            font.family: root.fontFamily
-            font.weight: Font.Bold
-            font.pixelSize: root.cardW * 0.14
-        }
+        columns: root.stacked ? 1 : 2
+        spacing: root.cardW * 0.07
+        Flap { width: root.cardW; height: root.cardW; label: root.hours; ink: root.hourColor }
+        Flap { width: root.cardW; height: root.cardW; label: root.minutes; ink: root.minuteColor }
     }
 
     // Dims everything, whatever the theme's colors are.
     Rectangle { anchors.fill: parent; color: "black"; opacity: 1 - root.brightness }
 
     // Any key, click, scroll, touch or real mouse movement closes it.
-    Item { focus: true; Keys.onPressed: root.dismissed() }
+    Item { focus: !root.preview; Keys.onPressed: root.dismissed() }
     MouseArea {
+        enabled: !root.preview; visible: enabled
         property point start: Qt.point(-1, -1)
         anchors.fill: parent
         hoverEnabled: true

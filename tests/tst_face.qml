@@ -59,13 +59,24 @@ Item {
             compare(biggest, 1, "never more than one pixel at a time")
             verify(low < -70 && high > 70, "still covers the whole range")
         }
+        function test_preview_ignores_input() {
+            face.preview = true
+            keyClick(Qt.Key_A); mouseClick(face, 300, 300)
+            compare(spy.count, 0)
+        }
         function test_formats() {
-            face.now = new Date(2026, 0, 2, 15, 4, 0)
-            compare(face.digits, "15:04")
-            face.settings = { twelveHour: "true" }
-            compare(face.digits, " 3:04")
-            face.now = new Date(2026, 0, 2, 0, 4, 0)
-            compare(face.digits, "12:04")
+            const at = (h, settings) => {
+                face.now = new Date(2026, 0, 2, h, 4, 0)
+                face.settings = settings
+                return face.hours + ":" + face.minutes
+            }
+            compare(at(15, {}), "15:04")
+            compare(at(9, {}), "09:04")
+            compare(at(9, { leadingZero: "false" }), "9:04")
+            compare(at(15, { twelveHour: "true" }), "3 PM:04")
+            compare(at(0, { twelveHour: "true" }), "12 AM:04")
+            compare(at(15, { twelveHour: "true", leadingZero: "true" }), "03 PM:04")
+            compare(at(15, { twelveHour: "true", showAmPm: "false" }), "3:04")
         }
     }
 }

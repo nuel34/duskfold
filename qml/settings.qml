@@ -3,43 +3,79 @@ import QtQuick
 
 Window {
     id: win
+    // The command passes who decides the waiting time, then the settings.
+    readonly property var args: Qt.application.arguments
+    property bool ownWait: args[args.length - 2] === "duskfold"
     property var values: {
-        const last = Qt.application.arguments[Qt.application.arguments.length - 1]
+        const last = args[args.length - 1]
         const s = last.startsWith("{") ? JSON.parse(last) : {}
-        return { twelveHour: s.twelveHour || "false", size: s.size || "100", brightness: s.brightness || "100" }
+        const start = { twelveHour: "false", showAmPm: "true", size: "100", brightness: "100",
+                        hourColor: "", minuteColor: "", font: "", idleSeconds: "150" }
+        const v = Object.assign(start, s)
+        if (!v.leadingZero) v.leadingZero = v.twelveHour === "true" ? "false" : "true"
+        // The theme's own colors count as "nothing chosen".
+        if (v.hourColor === v.themeHour && v.minuteColor === v.themeMinute) v.hourColor = v.minuteColor = ""
+        return v
     }
+    // What the clock at the top shows.
+    readonly property var shown: Object.assign({}, values, {
+        hourColor: values.hourColor || values.themeHour || "",
+        minuteColor: values.minuteColor || values.themeMinute || ""
+    })
+
+    function clock(label, twelve, zero, ampm) {
+        return { label: label, set: { twelveHour: twelve, leadingZero: zero, showAmPm: ampm } }
+    }
+    function one(key, label, value) { return { label: label, set: { [key]: value } } }
+    function ink(label, color) { return { label: label, ink: color, set: { hourColor: color, minuteColor: color } } }
+    readonly property var fonts: {
+        const installed = Qt.fontFamilies()
+        return ["Inter", "Roboto", "Helvetica Neue", "Cantarell", "Ubuntu", "Noto Sans", "Liberation Sans", "DejaVu Sans"]
+            .filter(f => installed.includes(f)).slice(0, 3)
+    }
+    // Each option lists the settings it changes.
     readonly property var rows: [
-        { key: "twelveHour", title: "Clock format", options: [["12-hour", "true"], ["24-hour", "false"]] },
-        { key: "size", title: "Size", options: [["Small", "60"], ["Medium", "80"], ["Large", "100"]] },
-        { key: "brightness", title: "Brightness", options: [["Dim", "35"], ["Medium", "65"], ["Full", "100"]] }
-    ]
-    property int current: 0   // the row the arrow keys change; the last one is Preview
+        { key: "format", title: "Time format", options: [
+            clock("21:05", "false", "true", "true"), clock("9:05 PM", "true", "false", "true"),
+            clock("09:05 PM", "true", "true", "true"), clock("9:05", "true", "false", "false")] },
+        { key: "size", title: "Size", options: [one("size", "Small", "60"), one("size", "Medium", "80"), one("size", "Large", "100")] },
+        { key: "brightness", title: "Brightness", options: [
+            one("brightness", "Dim", "35"), one("brightness", "Medium", "65"), one("brightness", "Full", "100")] },
+        { key: "color", title: "Numbers", options: [
+            { label: values.themeHour ? "Theme" : "Default", set: { hourColor: "", minuteColor: "" } },
+            ink("Silver", "#d2d2d4"), ink("Amber", "#f0a040"), ink("Green", "#7fc8a9"), ink("Blue", "#7aa8e0"), ink("Red", "#e06c6c")] },
+        { key: "font", title: "Font", options: [one("font", "Default", "")].concat(fonts.map(f => one("font", f, f))) }
+    ].concat(ownWait ? [
+        { key: "wait", title: "Appears after", options: [["1 min", 60], ["2½ min", 150], ["5 min", 300], ["10 min", 600], ["15 min", 900]]
+            .map(o => one("idleSeconds", o[0], String(o[1]))) }
+    ] : [])
+    property int current: 0   // the row the arrow keys change; the last one is the button
 
     visible: true
     title: "Duskfold Settings"
-    width: 460; height: 390
+    width: 640; height: 610
     minimumWidth: width; maximumWidth: width; minimumHeight: height; maximumHeight: height
-    color: "#0b0d12"
+    color: "#000000"
 
-    function choose(key, value) {
-        const next = Object.assign({}, values)
-        next[key] = value
-        values = next
-        console.log(key + "=" + value)
+    function chosen(option) { return Object.keys(option.set).every(k => values[k] === option.set[k]) }
+    function choose(option) {
+        for (const key in option.set)
+            if (values[key] !== option.set[key]) console.log(key + "=" + option.set[key])
+        values = Object.assign({}, values, option.set)
     }
     function step(by) {
         if (current >= rows.length) return
-        const row = rows[current]
-        const at = row.options.findIndex(o => o[1] === values[row.key])
-        const to = Math.max(0, Math.min(row.options.length - 1, at + by))
-        if (to !== at) choose(row.key, row.options[to][1])
+        const options = rows[current].options
+        const at = options.findIndex(chosen)
+        const to = Math.max(0, Math.min(options.length - 1, at + by))
+        if (to !== at) choose(options[to])
     }
     function preview() { console.log("preview") }
 
     Column {
         anchors.centerIn: parent
-        width: 400
-        spacing: 18
+        width: 592
+        spacing: 10
         focus: true
         Keys.onLeftPressed: win.step(-1)
         Keys.onRightPressed: win.step(1)
@@ -48,36 +84,52 @@ Window {
         Keys.onReturnPressed: win.preview()
         Keys.onEscapePressed: Qt.quit()
 
+        // The real clock, so every choice shows at once.
+        Face { width: parent.width; height: 210; preview: true; settings: win.shown }
+
         Repeater {
-            model: win.rows
-            Column {
+            model: win.rows.length   // a number, so choosing something doesn't rebuild the rows
+            Item {
                 id: section
-                required property var modelData
                 required property int index
-                width: parent.width
-                spacing: 8
+                readonly property var row: win.rows[index]
+                width: parent.width; height: 42
                 Text {
-                    text: section.modelData.title
-                    color: win.current === section.index ? "#e9a15b" : "#d5dae3"
-                    font.pixelSize: 15
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: section.row.title
+                    color: win.current === section.index ? "#ffffff" : "#8c8c90"
+                    font.pixelSize: 14
                 }
                 Row {
-                    spacing: 8
+                    id: choices
+                    x: 120; width: parent.width - x; height: parent.height
+                    spacing: 6
                     Repeater {
-                        model: section.modelData.options
+                        model: section.row.options.length
                         Rectangle {
                             id: option
-                            required property var modelData
-                            objectName: section.modelData.key + modelData[1]
-                            width: (section.width - 8 * (section.modelData.options.length - 1)) / section.modelData.options.length
-                            height: 46; radius: 8
-                            color: "#1c212b"
-                            border.width: 2
-                            border.color: win.values[section.modelData.key] === modelData[1] ? "#e9a15b" : "transparent"
-                            Text { anchors.centerIn: parent; text: option.modelData[0]; color: "#d5dae3"; font.pixelSize: 15 }
+                            required property int index
+                            readonly property var modelData: section.row.options[index]
+                            readonly property int count: section.row.options.length
+                            objectName: section.row.key + index
+                            width: (choices.width - choices.spacing * (count - 1)) / count
+                            height: choices.height; radius: 8
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: "#222225" }
+                                GradientStop { position: 1; color: "#101011" }
+                            }
+                            border.width: win.chosen(modelData) ? 2 : 1
+                            border.color: win.chosen(modelData) ? "#d2d2d4" : "#2a2a2d"
+                            Text {
+                                anchors.centerIn: parent
+                                width: parent.width - 8; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+                                text: option.modelData.label
+                                color: option.modelData.ink || "#d2d2d4"
+                                font.pixelSize: 14
+                            }
                             MouseArea {
                                 anchors.fill: parent
-                                onClicked: { win.current = section.index; win.choose(section.modelData.key, option.modelData[1]) }
+                                onClicked: { win.current = section.index; win.choose(option.modelData) }
                             }
                         }
                     }
@@ -85,12 +137,19 @@ Window {
             }
         }
 
+        Text {
+            visible: !win.ownWait
+            width: parent.width; height: 42; verticalAlignment: Text.AlignVCenter
+            text: "When it appears is set in your idle tool, such as Hypridle."
+            color: "#8c8c90"; font.pixelSize: 14
+        }
+
         Rectangle {
             objectName: "preview"
-            width: parent.width; height: 46; radius: 8
-            color: "#e9a15b"
+            width: parent.width; height: 42; radius: 8
+            color: "#d2d2d4"
             border.width: 2; border.color: win.current === win.rows.length ? "#ffffff" : "transparent"
-            Text { anchors.centerIn: parent; text: "Preview"; color: "#0b0d12"; font.pixelSize: 15; font.bold: true }
+            Text { anchors.centerIn: parent; text: "Show full screen"; color: "#000000"; font.pixelSize: 14; font.bold: true }
             MouseArea { anchors.fill: parent; onClicked: win.preview() }
         }
     }

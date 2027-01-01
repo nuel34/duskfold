@@ -3,10 +3,11 @@
 # Duskfold
 
 A clock screensaver for Linux. It fills the screen with the time and nothing else.
-Each digit is a tall flap that folds over when the time changes.
+The hours and the minutes each sit on a glossy black card that folds over when the
+time changes.
 
 - Shows on every connected display, and stacks the hours above the minutes on vertical ones
-- 12-hour or 24-hour time, with adjustable size, brightness, colors and font
+- Four time formats, with adjustable size, brightness, colors and font
 - Creeps around very slowly to protect the screen from burn-in
 - Closes at any key press, click, scroll or mouse movement
 
@@ -70,25 +71,36 @@ your `PATH`.
 
 ## Settings
 
-Open **Duskfold Settings** from your app launcher to choose the clock format, size
-and brightness. **Preview** shows the result. With the keyboard: up and down pick a
-row, left and right change it, Enter previews and Esc closes.
+Open **Duskfold Settings** from your app launcher. The clock at the top shows each
+choice right away:
 
-Everything else is in `~/.config/duskfold/settings`. Create the file if it isn't
+- **Time format:** 24-hour (21:05), or 12-hour with or without AM/PM and a leading zero
+- **Size** and **Brightness**
+- **Numbers:** their color
+- **Font:** the default, or a few common ones you have installed
+- **Appears after:** how long you must be away. It applies at once. If another tool
+  starts Duskfold, such as Hypridle, set the time in that tool instead.
+
+**Show full screen** tries it for real. With the keyboard: up and down pick a row,
+left and right change it, Enter shows it full screen and Esc closes.
+
+For more choices, edit `~/.config/duskfold/settings`. Create the file if it isn't
 there, with one setting per line:
 
 | Setting | Meaning | Default |
 |---|---|---|
 | `twelveHour` | `true` for 12-hour time, `false` for 24-hour | `false` |
+| `leadingZero` | `true` for 09:05, `false` for 9:05 | `true` in 24-hour time, `false` in 12-hour |
+| `showAmPm` | `false` hides AM and PM in 12-hour time | `true` |
 | `size` | 30 to 100, in percent | `100` |
 | `brightness` | 15 to 100, in percent | `100` |
 | `idleSeconds` | Seconds away before the clock appears | `150` |
 | `font` | Any installed font | `Adwaita Sans` |
-| `pageColor` | Background | `#0b0d12` |
-| `cardColor` | Flaps | `#1c212b` |
+| `pageColor` | Background | `#000000` |
+| `cardColor` | Cards | `#121213` |
 | `hourColor` | Hours | `#e9a15b` |
 | `minuteColor` | Minutes | `#d5dae3` |
-| `quietColor` | AM and PM | `#858d9c` |
+| `quietColor` | AM and PM | `#8c8c90` |
 
 For example:
 
@@ -96,8 +108,8 @@ For example:
     idleSeconds=600
     hourColor=#7fc8a9
 
-Changes show the next time the clock opens. After changing `idleSeconds`, log out
-and back in. If the font isn't installed, your system's default font is used.
+Changes show the next time the clock opens. After changing `idleSeconds` in the file,
+log out and back in. If the font isn't installed, your system's default font is used.
 
 ## Notes for some desktops
 
@@ -115,7 +127,7 @@ config. For Sway:
         on-resume = ~/.local/bin/duskfold stop
     }
 
-**Omarchy.** Colors follow the current theme unless you set your own.
+**Omarchy.** The numbers use the current theme's colors unless you choose your own.
 
 ## What has been tested
 
