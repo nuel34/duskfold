@@ -99,6 +99,10 @@ Rectangle {
                 font.family: root.fontFamily
                 font.weight: Font.ExtraBold
                 font.pixelSize: Math.max(1, card.height * root.digitSize)
+                // Qt's usual text drawing goes jagged at this size. Curves stay sharp, but need
+                // Qt 6.7; older versions get the finest setting of the usual one.
+                renderType: Text.CurveRendering ?? Text.QtRendering
+                renderTypeQuality: Text.VeryHighRenderTypeQuality
                 transform: Scale { origin.y: card.height / 2 - digits.y; yScale: root.stretch }
             }
             Text {
