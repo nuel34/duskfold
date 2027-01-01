@@ -59,6 +59,12 @@ Item {
             compare(biggest, 1, "never more than one pixel at a time")
             verify(low < -70 && high > 70, "still covers the whole range")
         }
+        function test_fonts() {
+            compare(face.fontFamily, "TeX Gyre Heros Cn", "the included font loads")
+            compare(face.stretch, 1, "and keeps its shape")
+            face.settings = { font: "Adwaita Sans" }
+            compare(face.fontFamily, "Adwaita Sans")
+        }
         function test_preview_ignores_input() {
             face.preview = true
             keyClick(Qt.Key_A); mouseClick(face, 300, 300)

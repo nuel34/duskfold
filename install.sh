@@ -11,14 +11,15 @@ bin="$HOME/.local/bin/duskfold"
 icon="$data/icons/hicolor/scalable/apps/duskfold.svg"
 
 if [[ ${1:-} == --remove ]]; then
-  rm -f "$bin" "$icon" "$autostart" "$data"/applications/duskfold{,-settings}.desktop "$data"/duskfold/{Face,overlay,window,settings}.qml
-  rmdir "$data/duskfold" 2>/dev/null || true
+  rm -f "$bin" "$icon" "$autostart" "$data"/applications/duskfold{,-settings}.desktop "$data"/duskfold/{Face,overlay,window,settings}.qml "$data"/duskfold/fonts/{texgyreheroscn-bold.otf,GUST-FONT-LICENSE.txt,README.txt}
+  rmdir "$data/duskfold/fonts" "$data/duskfold" 2>/dev/null || true
   echo "Removed."
   exit
 fi
 
 install -Dm755 duskfold "$bin"
 install -Dm644 -t "$data/duskfold" qml/*.qml
+install -Dm644 -t "$data/duskfold/fonts" qml/fonts/*
 install -Dm644 duskfold.svg "$icon"
 
 entry() {

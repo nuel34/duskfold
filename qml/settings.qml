@@ -30,7 +30,7 @@ Window {
     function ink(label, color) { return { label: label, ink: color, set: { hourColor: color, minuteColor: color } } }
     readonly property var fonts: {
         const installed = Qt.fontFamilies()
-        return ["Inter", "Roboto", "Helvetica Neue", "Cantarell", "Ubuntu", "Noto Sans", "Liberation Sans", "DejaVu Sans"]
+        return ["Adwaita Sans", "Inter", "Roboto", "Helvetica Neue", "Cantarell", "Ubuntu", "Noto Sans", "Liberation Sans", "DejaVu Sans"]
             .filter(f => installed.includes(f)).slice(0, 3)
     }
     // Each option lists the settings it changes.
