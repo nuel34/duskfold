@@ -25,10 +25,10 @@ jobs:
         include:
           - name: Arch
             image: archlinux:latest
-            install: pacman -Syu --noconfirm --needed qt6-declarative ttf-dejavu desktop-file-utils
+            install: pacman -Syu --noconfirm --needed qt6-declarative ttf-dejavu desktop-file-utils diffutils
           - name: Fedora 44
             image: fedora:44
-            install: dnf install -y qt6-qtdeclarative-devel dejavu-sans-fonts desktop-file-utils util-linux
+            install: dnf install -y qt6-qtdeclarative-devel dejavu-sans-fonts desktop-file-utils util-linux diffutils
           - name: Debian 13
             image: debian:13
             install: &apt apt-get update && apt-get install -y qt6-declarative-dev-tools qml6-module-qttest qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtqml-models qml6-module-qtqml-workerscript fonts-dejavu-core desktop-file-utils

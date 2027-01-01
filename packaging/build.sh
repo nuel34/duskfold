@@ -22,7 +22,7 @@ Maintainer: nuel34 <119863605+nuel34@users.noreply.github.com>
 Section: x11
 Priority: optional
 Homepage: https://github.com/nuel34/duskfold
-Depends: bash, qml-qt6, qml6-module-qtquick, qml6-module-qtquick-window, qml6-module-qtqml-models, qml6-module-qtqml-workerscript
+Depends: bash, mawk | gawk, procps, qml-qt6, qml6-module-qtquick, qml6-module-qtquick-window, qml6-module-qtqml-models, qml6-module-qtqml-workerscript
 Recommends: qt6-wayland, swayidle, xprintidle
 Description: $summary
  Fills the screen with the time, on two glossy black cards that fold when it
@@ -40,7 +40,7 @@ License: MIT AND LPPL-1.3c
 URL: https://github.com/nuel34/duskfold
 BuildArch: noarch
 AutoReqProv: no
-Requires: bash qt6-qtdeclarative-devel
+Requires: bash gawk procps-ng qt6-qtdeclarative-devel
 Recommends: qt6-qtwayland swayidle python3 libXScrnSaver
 %description
 Fills the screen with the time, on two glossy black cards that fold when it

@@ -21,6 +21,16 @@ TestCase {
         }
         compare(win.values.leadingZero, "true")
         compare(win.values.size, "60", "other choices are kept")
+        const note = findChild(win.contentItem, "note")
+        const tell = extra => win.values = Object.assign({}, win.values, extra)
+        tell({ problem: "Install something." })
+        compare(note.text, "Install something.", "says why it will not appear by itself")
+        tell({ problem: "", tool: "Hypridle", limitSeconds: "300", limit: "locks" })
+        compare(note.text, "Hypridle shows it after 2.5 min."); verify(!win.warns)
+        mouseClick(findChild(win.contentItem, "wait3"))
+        compare(note.text, "Your screen locks after 5 min, so choose a shorter time."); verify(win.warns)
+        mouseClick(findChild(win.contentItem, "wait0"))
+        verify(note.text.startsWith("Off"))
         mouseClick(findChild(win.contentItem, "preview"))
     }
 }
