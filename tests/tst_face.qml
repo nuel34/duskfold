@@ -42,13 +42,15 @@ Item {
             wait(20)
             const col = Array.from(face.children).find(c => c.spacing !== undefined)
             // Room left at the furthest point of the drift
-            verify((data.w - col.width) / 2 > data.w * 0.02)
-            verify((data.h - col.height) / 2 > data.h * 0.03)
+            verify((data.w - col.width) / 2 > data.w * 0.04)
+            verify((data.h - col.height) / 2 > data.h * 0.06)
             compare(face.stacked, data.h > data.w)
         }
         function test_drift_is_gentle() {
             face.width = 3840; face.height = 2160
             const start = new Date(2026, 0, 2, 15, 0, 0).getTime()
+            face.opened = face.now = new Date(start)
+            compare(face.driftX, 0, "opens centered"); compare(face.driftY, 0, "opens centered")
             let last = null, low = 0, high = 0, biggest = 0
             for (let s = 0; s < 4 * 3600; s++) {
                 face.now = new Date(start + s * 1000)
@@ -57,7 +59,12 @@ Item {
                 low = Math.min(low, face.driftX); high = Math.max(high, face.driftX)
             }
             compare(biggest, 1, "never more than one pixel at a time")
-            verify(low < -70 && high > 70, "still covers the whole range")
+            verify(low <= -19 && high >= 19, "still covers the whole range")
+            face.settings = { burnIn: "strong" }
+            face.now = new Date(start + 1800 * 1000)
+            verify(face.driftX > 150, "strong protection goes further")
+            face.now = new Date(start + 5400 * 1000); verify(face.driftX < -150)
+            face.now = new Date(start); compare(face.driftX, 0, "and opens centered too")
         }
         function test_fonts() {
             compare(face.fontFamily, "TeX Gyre Heros Cn", "the included font loads")

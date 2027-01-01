@@ -1,8 +1,8 @@
-The first release of Duskfold, a clock screensaver for Linux.
+New in this version:
 
-- Two glossy black cards, one for the hours and one for the minutes, that fold when the time changes
-- Four time formats, with adjustable size, brightness, number color and font
-- Shows on every display, and appears by itself when you are away
+- The clock opens exactly centered. Before, it could open noticeably to one side
+- Numbers are centered by their visible shape, so a 1 no longer looks shifted
+- New **Burn-in protection** setting: **Strong** moves the clock further over time, for OLED screens
 
 **Download** the file for your system below:
 
@@ -12,4 +12,4 @@ The first release of Duskfold, a clock screensaver for Linux.
 | Fedora 44 and newer | `.rpm` |
 | Arch and its relatives | `.pkg.tar.zst` |
 
-The [README](https://github.com/nuel34/duskfold#readme) explains how to install it and how to check your download.
+The [README](https://github.com/nuel34/duskfold#readme) explains how to install, update and check your download.

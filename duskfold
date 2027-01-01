@@ -10,7 +10,7 @@
 #        duskfold autostart on | off   keep watching after every login, or stop
 #        duskfold --version     print the version
 set -u
-version=0.1.0
+version=0.1.1
 self=$(realpath "$0")
 # The clock's files are next to the command: ~/.local/share for one user, /usr/share for a package.
 data="$(dirname "$(dirname "$self")")/share/duskfold"
@@ -228,7 +228,7 @@ save_setting() {
 
 settings_window() {
   local runner line keys auto=off
-  keys='twelveHour|leadingZero|showAmPm|size|brightness|hourColor|minuteColor|font|idleSeconds'
+  keys='twelveHour|leadingZero|showAmPm|size|brightness|hourColor|minuteColor|font|idleSeconds|burnIn'
   runner=$(qml_runner)
   [[ -n $runner ]] || { echo "duskfold: Qt 6's qml program was not found." >&2; exit 1; }
   if watching || [[ -e $autostart ]]; then auto=on; fi

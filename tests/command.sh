@@ -28,8 +28,8 @@ run ./install.sh --no-autostart >/dev/null
 check "installs without autostart" "$([[ -x $cmd && ! -e $autostart ]] && echo yes)" yes
 check "prints its version" "$(run "$cmd" --version)" "duskfold $(sed -n 's/^version=//p' duskfold)"
 
-choose idleSeconds=300 "font=Noto Sans" 'evil=$(touch x)' hourColor=#f0a040 hourColor=
-check "saves choices and drops cleared or unknown ones" "$(sort "$settings" | tr '\n' ' ')" "font=Noto Sans idleSeconds=300 "
+choose idleSeconds=300 "font=Noto Sans" 'evil=$(touch x)' hourColor=#f0a040 hourColor= burnIn=strong
+check "saves choices and drops cleared or unknown ones" "$(sort "$settings" | tr '\n' ' ')" "burnIn=strong font=Noto Sans idleSeconds=300 "
 choose autostart=true
 check "starts watching with the chosen time" "$(last)" "start 300"
 check "writes the autostart entry" "$(grep -c "^Exec=\"$cmd\" watch$" "$autostart")" 1
