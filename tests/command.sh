@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests the duskfold command in an empty home folder, with stand-ins for Qt and swayidle.
 set -u
+for tool in diff cmp awk; do command -v $tool >/dev/null || { echo "These tests need $tool."; exit 1; }; done
 cd "$(dirname "$(realpath "$0")")/.."
 home=$(mktemp -d); trap 'rm -rf "$home"' EXIT
 mkdir -p "$home"/{bin,run}; chmod 700 "$home/run"
