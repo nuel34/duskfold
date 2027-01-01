@@ -8,7 +8,7 @@ time changes.
 
 - Shows on every connected display, and stacks the hours above the minutes on vertical ones
 - Four time formats, with adjustable size, brightness, colors and font
-- Creeps around very slowly to protect the screen from burn-in
+- Opens centered, then creeps a few pixels very slowly to protect the screen from burn-in
 - Closes at any key press, click, scroll or mouse movement
 
 Duskfold does not lock your computer. Your desktop's own screen lock still does that.

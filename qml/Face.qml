@@ -90,9 +90,11 @@ Rectangle {
                 GradientStop { position: 0.501; color: root.cardColor }
                 GradientStop { position: 1; color: Qt.darker(root.cardColor, 2) }
             }
+            // Where the ink of this number is. Digits such as 1 have uneven space around them.
+            TextMetrics { id: shape; font: digits.font; text: digits.text }
             Text {
                 id: digits
-                anchors.horizontalCenter: parent.horizontalCenter
+                x: (card.width - shape.tightBoundingRect.width) / 2 - shape.tightBoundingRect.x
                 y: card.height / 2 - baselineOffset - root.digitMiddle * font.pixelSize
                 text: half.label.split(" ")[0]
                 color: half.ink
@@ -180,11 +182,12 @@ Rectangle {
         }
     }
 
-    // Creep around so no pixel stays lit all night: one pixel at a time, a few
-    // times a minute at most, over a loop of about two hours. Too slow to notice.
-    readonly property real hoursPassed: now.getTime() / 3600000
-    readonly property int driftX: Math.round(Math.sin(hoursPassed * Math.PI) * width * 0.02)
-    readonly property int driftY: Math.round(Math.cos(hoursPassed * Math.PI * 1.3) * height * 0.03)
+    // Open exactly centered, then creep up to about ten pixels (on a 1080p screen) around
+    // the center, one at a time, so the edges don't burn in. Too slow and small to notice.
+    property date opened: new Date()
+    readonly property real hoursPassed: Math.max(0, now.getTime() - opened.getTime()) / 3600000
+    readonly property int driftX: Math.round(Math.sin(hoursPassed * Math.PI) * width * 0.005)
+    readonly property int driftY: Math.round(Math.sin(hoursPassed * Math.PI * 1.3) * height * 0.01)
     readonly property bool stacked: height > width
     readonly property real cardW: sizeFactor * (stacked
         ? Math.min(width * 0.8, height * 0.4)

@@ -49,6 +49,8 @@ Item {
         function test_drift_is_gentle() {
             face.width = 3840; face.height = 2160
             const start = new Date(2026, 0, 2, 15, 0, 0).getTime()
+            face.opened = face.now = new Date(start)
+            compare(face.driftX, 0, "opens centered"); compare(face.driftY, 0, "opens centered")
             let last = null, low = 0, high = 0, biggest = 0
             for (let s = 0; s < 4 * 3600; s++) {
                 face.now = new Date(start + s * 1000)
@@ -57,7 +59,7 @@ Item {
                 low = Math.min(low, face.driftX); high = Math.max(high, face.driftX)
             }
             compare(biggest, 1, "never more than one pixel at a time")
-            verify(low < -70 && high > 70, "still covers the whole range")
+            verify(low <= -19 && high >= 19, "still covers the whole range")
         }
         function test_fonts() {
             compare(face.fontFamily, "TeX Gyre Heros Cn", "the included font loads")
