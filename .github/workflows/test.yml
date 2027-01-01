@@ -50,7 +50,7 @@ jobs:
         run: su tester -c tests/command.sh
       - name: Test the clock and the settings window
         run: |
-          runner=$(ls /usr/lib/qt6/bin/qmltestrunner /usr/lib64/qt6/bin/qmltestrunner 2>/dev/null | head -1)
+          for runner in /usr/lib*/qt6/bin/qmltestrunner; do [[ -x $runner ]] && break; done
           su tester -c "LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen $runner -input tests"
       - name: Check the launcher entries
         run: desktop-file-validate share/*.desktop
