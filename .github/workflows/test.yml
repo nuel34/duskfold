@@ -1,0 +1,56 @@
+# Runs the tests on each distribution the README names.
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Arch
+            image: archlinux:latest
+            install: pacman -Syu --noconfirm --needed qt6-declarative ttf-dejavu desktop-file-utils
+          - name: Fedora 44
+            image: fedora:44
+            install: dnf install -y qt6-qtdeclarative-devel dejavu-sans-fonts desktop-file-utils util-linux
+          - name: Debian 13
+            image: debian:13
+            install: &apt apt-get update && apt-get install -y qt6-declarative-dev-tools qml6-module-qttest qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtqml-models qml6-module-qtqml-workerscript fonts-dejavu-core desktop-file-utils
+          - name: Ubuntu 24.04
+            image: ubuntu:24.04
+            install: *apt
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install what the tests need
+        run: ${{ matrix.install }}
+      - name: Set up a user
+        run: useradd -m tester && chown -R tester .
+      - name: Test the command
+        run: su tester -c tests/command.sh
+      - name: Test the clock and the settings window
+        run: |
+          runner=$(ls /usr/lib/qt6/bin/qmltestrunner /usr/lib64/qt6/bin/qmltestrunner 2>/dev/null | head -1)
+          su tester -c "LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen $runner -input tests"
+      - name: Check the launcher entries
+        run: desktop-file-validate share/*.desktop

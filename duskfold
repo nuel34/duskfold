@@ -7,8 +7,15 @@
 #        duskfold 12h | 24h     choose the format without the window
 #        duskfold watch [SECS]  show it whenever you are away that long (default: the
 #                               idleSeconds setting, or 150)
+#        duskfold autostart on | off   keep watching after every login, or stop
+#        duskfold --version     print the version
 set -u
-data="${DUSKFOLD_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/duskfold}"
+version=0.1.0
+self=$(realpath "$0")
+# The clock's files are next to the command: ~/.local/share for one user, /usr/share for a package.
+data="$(dirname "$(dirname "$self")")/share/duskfold"
+[[ -d $data ]] || data="${XDG_DATA_HOME:-$HOME/.local/share}/duskfold"
+data="${DUSKFOLD_DATA:-$data}"
 settings_file="${XDG_CONFIG_HOME:-$HOME/.config}/duskfold/settings"
 omarchy_colors="$HOME/.local/state/omarchy/current/theme/colors.toml"
 # Never in /tmp, where another user could put a file or link of the same name first.
@@ -16,7 +23,6 @@ rundir="${XDG_RUNTIME_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}}"
 pidfile="$rundir/duskfold-$UID-${WAYLAND_DISPLAY:-${DISPLAY:-none}}.pid"
 watch_pidfile="${pidfile%.pid}-watch.pid"
 autostart="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/duskfold.desktop"
-self=$(realpath "$0")
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
@@ -146,6 +152,38 @@ poll() {
   done
 }
 
+# Say what is missing for noticing that you are away, if anything.
+watch_problem() {
+  if [[ -n $(gnome_idle_ms) ]]; then return
+  elif [[ -n ${WAYLAND_DISPLAY:-} ]]; then
+    have swayidle || echo "Install swayidle to show the clock when you are away."
+  elif [[ -z $(x11_idle_ms) ]]; then
+    echo "Cannot tell when you are away. The README names the package to install."
+  fi
+}
+
+# Watch after every login, from now on.
+autostart_on() {
+  local problem
+  mkdir -p "$(dirname "$autostart")"
+  printf '%s\n' '[Desktop Entry]' Type=Application Name=Duskfold 'Comment=Folding clock screensaver' \
+    "Exec=\"$self\" watch" "TryExec=$self" Icon=duskfold >"$autostart"
+  problem=$(watch_problem)
+  if [[ -n $problem ]]; then
+    echo "duskfold: $problem" >&2
+    have notify-send && notify-send -a Duskfold -i duskfold Duskfold "$problem"
+  elif watching; then
+    kill -HUP "$(cat "$watch_pidfile")"
+  else
+    setsid "$self" watch </dev/null >/dev/null 2>&1 &
+  fi
+}
+
+autostart_off() {
+  rm -f "$autostart"
+  if watching; then kill "$(cat "$watch_pidfile")"; fi
+}
+
 # Stop watching, and let go of what the watcher started.
 end_watch() {
   trap - EXIT
@@ -155,7 +193,7 @@ end_watch() {
 
 watch_child=""
 watch() {
-  local secs=${1:-}
+  local secs=${1:-} problem
   if [[ -z $secs ]]; then
     secs=$(sed -n 's/^idleSeconds=//p' "$settings_file" 2>/dev/null | tail -1)
     # The settings window sends HUP after a new waiting time: start over with it.
@@ -167,15 +205,15 @@ watch() {
   trap 'exit 0' TERM INT
   secs=${secs:-150}
   [[ $secs =~ ^[1-9][0-9]*$ ]] || { echo "duskfold: seconds must be a whole number" >&2; exit 1; }
+  problem=$(watch_problem)
+  [[ -z $problem ]] || { echo "duskfold: $problem" >&2; exit 1; }
   if [[ -n $(gnome_idle_ms) ]]; then
     poll "$secs" gnome_idle_ms
   elif [[ -n ${WAYLAND_DISPLAY:-} ]]; then
-    have swayidle || { echo "duskfold: install swayidle to start it when idle" >&2; exit 1; }
     swayidle -w timeout "$secs" "'$self' idle &" resume "'$self' stop" &
     watch_child=$!
     wait "$watch_child"
   else
-    [[ -n $(x11_idle_ms) ]] || { echo "duskfold: cannot read the idle time; see the README for the package to install" >&2; exit 1; }
     poll "$secs" x11_idle_ms
   fi
 }
@@ -189,18 +227,19 @@ save_setting() {
 }
 
 settings_window() {
-  local runner line keys waits=elsewhere
+  local runner line keys auto=off
   keys='twelveHour|leadingZero|showAmPm|size|brightness|hourColor|minuteColor|font|idleSeconds'
   runner=$(qml_runner)
   [[ -n $runner ]] || { echo "duskfold: Qt 6's qml program was not found." >&2; exit 1; }
-  # Without our own watcher, something else (such as Hypridle) decides when the clock appears.
-  if watching || [[ -e $autostart ]]; then waits=duskfold; fi
-  QT_FORCE_STDERR_LOGGING=1 "$runner" "$data/settings.qml" -- "$waits" "$(settings_json)" 2>&1 | while IFS= read -r line; do
+  if watching || [[ -e $autostart ]]; then auto=on; fi
+  QT_FORCE_STDERR_LOGGING=1 "$runner" "$data/settings.qml" -- "$auto" "$(settings_json)" 2>&1 | while IFS= read -r line; do
     if [[ $line =~ (^|[[:space:]])($keys)=([a-zA-Z0-9\ #._-]*)$ ]]; then
       save_setting "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
       if [[ ${BASH_REMATCH[2]} == idleSeconds ]] && watching; then
         kill -HUP "$(cat "$watch_pidfile")"
       fi
+    elif [[ $line == *autostart=true ]]; then autostart_on
+    elif [[ $line == *autostart=false ]]; then autostart_off
     elif [[ $line == *preview ]]; then
       "$self" </dev/null >/dev/null 2>&1 &
     fi
@@ -218,5 +257,13 @@ case "${1:-}" in
     ;;
   stop) stop ;;
   watch) watch "${2:-}" ;;
-  *) sed -n '2,9s/^# \{0,1\}//p' "$self"; [[ $1 == -h || $1 == --help ]] ;;
+  autostart)
+    case "${2:-}" in
+      on) autostart_on ;;
+      off) autostart_off ;;
+      *) echo "Usage: duskfold autostart on | off" >&2; exit 1 ;;
+    esac
+    ;;
+  --version) echo "duskfold $version" ;;
+  *) sed -n '2,11s/^# \{0,1\}//p' "$self"; [[ $1 == -h || $1 == --help ]] ;;
 esac
