@@ -10,7 +10,7 @@
 #        duskfold autostart on | off   keep watching after every login, or stop
 #        duskfold --version     print the version
 set -u
-version=0.1.1
+version=0.2.0
 self=$(realpath "$0")
 # The clock's files are next to the command: ~/.local/share for one user, /usr/share for a package.
 data="$(dirname "$(dirname "$self")")/share/duskfold"

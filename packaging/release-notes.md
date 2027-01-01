@@ -1,8 +1,8 @@
 New in this version:
 
-- The clock opens exactly centered. Before, it could open noticeably to one side
-- Numbers are centered by their visible shape, so a 1 no longer looks shifted
-- New **Burn-in protection** setting: **Strong** moves the clock further over time, for OLED screens
+- **Works with Hypridle:** if Hypridle is running, **Appears after** in Duskfold Settings sets the time in your Hypridle file, so you no longer need `swayidle` as well. Only the part that starts Duskfold changes, and the original file is kept as a backup
+- The settings window says what shows the clock and when, if a helper is missing, and if your screen would lock or turn off first
+- It also says that changes are saved automatically
 
 **Download** the file for your system below:
 
